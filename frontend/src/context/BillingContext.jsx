@@ -11,6 +11,7 @@ export const BillingProvider = ({ children }) => {
   const [customer, setCustomer] = useState({ name: 'Walk-in Customer', phone: '', balanceDue: 0 });
   const [retailer, setRetailer] = useState({ retailerId: null, name: '', businessName: '', phone: '', balanceDue: 0 });
   const [billDiscount, setBillDiscount] = useState(0);
+  const [billDiscountType, setBillDiscountType] = useState('AMOUNT'); // 'AMOUNT' | 'PERCENT'
   const [notes, setNotes] = useState('');
   const [heldBills, setHeldBills] = useState([]);
   const [isWithoutGstMode, setIsWithoutGstMode] = useState(() => localStorage.getItem('simple_billing_without_gst') === 'true');
@@ -135,6 +136,7 @@ export const BillingProvider = ({ children }) => {
     setCustomer({ name: 'Walk-in Customer', phone: '', balanceDue: 0 });
     setRetailer({ retailerId: null, name: '', businessName: '', phone: '', balanceDue: 0 });
     setBillDiscount(0);
+    setBillDiscountType('AMOUNT');
     setNotes('');
   };
 
@@ -163,7 +165,10 @@ export const BillingProvider = ({ children }) => {
       }
     }
 
-    const discount = parseFloat(billDiscount) || 0;
+    const rawDisc = parseFloat(billDiscount) || 0;
+    const discount = billDiscountType === 'PERCENT'
+      ? Math.round(((subTotal * Math.min(100, Math.max(0, rawDisc))) / 100) * 100) / 100
+      : rawDisc;
     const taxableAfterDisc = Math.max(0, taxableAmount - discount);
     let grand = chargeGst && !shop?.priceIncludesGst
       ? Math.max(0, subTotal - discount + taxAmount)
@@ -192,7 +197,7 @@ export const BillingProvider = ({ children }) => {
       totalQty: cartItems.reduce((sum, item) => sum + item.qty, 0),
       isWithoutGst: isWithoutGstMode
     };
-  }, [cartItems, billDiscount, shop, isWithoutGstMode]);
+  }, [cartItems, billDiscount, billDiscountType, shop, isWithoutGstMode]);
 
   const holdCurrentBill = async (note = '') => {
     if (cartItems.length === 0) return false;
@@ -246,8 +251,11 @@ export const BillingProvider = ({ children }) => {
         setCustomer,
         retailer,
         setRetailer,
-        billDiscount,
+        billDiscount: calculations.billDiscount,
+        billDiscountInput: billDiscount,
         setBillDiscount,
+        billDiscountType,
+        setBillDiscountType,
         notes,
         setNotes,
         calculations,

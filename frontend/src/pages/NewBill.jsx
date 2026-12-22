@@ -58,7 +58,10 @@ export default function NewBill() {
     retailer,
     setRetailer,
     billDiscount,
+    billDiscountInput,
     setBillDiscount,
+    billDiscountType,
+    setBillDiscountType,
     notes,
     setNotes,
     calculations,
@@ -939,7 +942,7 @@ export default function NewBill() {
           {/* Customer / Retailer Selection Bar */}
           <div className="p-2.5 sm:p-3 bg-slate-900 text-white space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+              <span className="text-[10px] uppercase tracking-wider text-white/90 font-bold">
                 {customerType === 'RETAILER' ? 'Retailer Customer' : 'Customer'}
               </span>
               <div className="inline-flex bg-slate-800 p-0.5 rounded-lg border border-slate-700 text-[10px] font-bold">
@@ -1116,20 +1119,51 @@ export default function NewBill() {
               <span>Sub Total: ₹{calculations.subTotal.toFixed(2)}</span>
             </div>
 
-            {/* Bill Discount Input */}
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="flex items-center gap-1">
-                <Percent className="w-3 h-3 text-slate-400" />
-                <span>Bill Discount (₹):</span>
-              </span>
-              <input
-                type="number"
-                min="0"
-                value={billDiscount || ''}
-                onChange={(e) => setBillDiscount(parseFloat(e.target.value) || 0)}
-                placeholder="0"
-                className="w-16 px-1.5 py-0.5 text-right font-bold bg-white border border-slate-300 rounded text-xs text-red-600 focus:outline-hidden"
-              />
+            {/* Bill Discount Input with ₹ / % Toggle */}
+            <div className="flex items-center justify-between gap-2 text-slate-700">
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold">Bill Discount:</span>
+                <div className="inline-flex bg-[#E2F3F6] p-0.5 rounded-md border border-[#9AD5DF] text-[10px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setBillDiscountType('AMOUNT')}
+                    className={`px-1.5 py-0.5 rounded transition ${
+                      billDiscountType === 'AMOUNT' ? 'bg-[#0891B2] text-white' : 'text-[#071921]'
+                    }`}
+                  >
+                    ₹
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillDiscountType('PERCENT')}
+                    className={`px-1.5 py-0.5 rounded transition ${
+                      billDiscountType === 'PERCENT' ? 'bg-[#0891B2] text-white' : 'text-[#071921]'
+                    }`}
+                  >
+                    %
+                  </button>
+                </div>
+                {billDiscountType === 'PERCENT' && calculations.billDiscount > 0 && (
+                  <span className="text-[11px] font-semibold text-rose-600 tabular-nums">
+                    (-₹{calculations.billDiscount.toFixed(2)})
+                  </span>
+                )}
+              </div>
+              <div className="relative">
+                <input
+                  type="number"
+                  min="0"
+                  max={billDiscountType === 'PERCENT' ? 100 : undefined}
+                  step="any"
+                  value={billDiscountInput || ''}
+                  onChange={(e) => setBillDiscount(parseFloat(e.target.value) || 0)}
+                  placeholder="0"
+                  className="w-20 pl-2 pr-5 py-0.5 text-right font-bold bg-white border border-[#8FD0DC] rounded text-xs text-rose-600 focus:outline-hidden tabular-nums"
+                />
+                <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#143A45]">
+                  {billDiscountType === 'PERCENT' ? '%' : '₹'}
+                </span>
+              </div>
             </div>
 
             {shop?.chargeGst && calculations.taxAmount > 0 && (

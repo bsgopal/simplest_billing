@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { BillingProvider } from './context/BillingContext';
@@ -32,13 +32,31 @@ import Settings from './pages/Settings';
 function ProtectedLayout() {
   const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
+  const isDashboard = location.pathname === '/';
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth < 1280;
+  });
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  // Sync default rail/collapse behavior across tablet/laptop breakpoints
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 768 && window.innerWidth < 1280) {
+        setSidebarCollapsed(true);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FAFAFC] flex items-center justify-center text-[#111827] font-semibold text-sm">
+      <div className="min-h-[100dvh] bg-[#F3F5F8] dark:bg-[#0B111E] flex items-center justify-center text-[#18202F] dark:text-[#F1F5F9] font-semibold text-sm dash-shell">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-7 h-7 border-[3px] border-[#5B5CE6] border-t-transparent rounded-full animate-spin" />
-          <span className="text-[#6B7280] font-medium">Loading Simple Billing...</span>
+          <div className="w-7 h-7 border-[3px] border-[#2454D6] border-t-transparent rounded-full animate-spin" />
+          <span className="text-[#5B6474] dark:text-[#94A3B8] font-medium">Loading Simple Billing...</span>
         </div>
       </div>
     );
@@ -50,11 +68,31 @@ function ProtectedLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#E8F6F8] text-[#071921] flex flex-col font-sans">
-      <Header />
-      <div className="flex flex-1">
-        <Sidebar />
-        <main className="flex-1 p-3 sm:p-5 lg:p-6 pb-16 md:pb-6 overflow-y-auto max-w-7xl mx-auto w-full">
+    <div
+      className={`min-h-[100dvh] flex flex-col ${
+        isDashboard
+          ? 'dash-page-bg dash-shell [@media(min-width:1280px)_and_(min-height:700px)]:h-[100dvh] [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden'
+          : 'bg-[#E8F6F8] text-[#071921] font-sans'
+      }`}
+    >
+      <Header
+        sidebarCollapsed={sidebarCollapsed}
+        onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
+      />
+      <div className="flex flex-1 min-h-0">
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+          mobileOpen={mobileDrawerOpen}
+          onCloseMobile={() => setMobileDrawerOpen(false)}
+        />
+        <main
+          className={
+            isDashboard
+              ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden'
+              : 'flex-1 p-3 sm:p-5 lg:p-6 pb-16 md:pb-6 overflow-y-auto max-w-7xl mx-auto w-full'
+          }
+        >
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/billing" element={<NewBill />} />
@@ -77,7 +115,7 @@ function ProtectedLayout() {
           </Routes>
         </main>
       </div>
-      <BottomNav />
+      {!isDashboard && <BottomNav />}
     </div>
   );
 }

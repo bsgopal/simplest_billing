@@ -528,6 +528,21 @@ html.dark .dash-btn-flat {
   }
 }
 
+@media print {
+  header.dash-header,
+  aside.dash-sidebar,
+  nav.fixed,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    overflow: visible !important;
+    height: auto !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+}
+
 /* Thermal Printer Styling (Always crisp black on white) */
 @media print {
   html.dark body,

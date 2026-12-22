@@ -1,76 +1,122 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
-import { 
-  BarChart3, 
-  Calendar, 
-  Printer, 
-  Receipt, 
-  Package, 
-  Users, 
-  TrendingUp, 
-  AlertTriangle, 
-  Search, 
-  Eye, 
-  Share2, 
-  IndianRupee, 
-  Sparkles,
-  ArrowUpRight,
-  Filter,
-  CheckCircle2,
-  Clock,
-  Layers,
+import {
+  Printer,
+  Receipt,
+  Package,
+  Users,
+  TrendingUp,
+  Search,
   Percent,
-  ChevronRight,
   Download,
+  FileSpreadsheet,
+  FileText,
   Lock,
-  Unlock,
   KeyRound,
   X,
-  Shield
+  RefreshCw,
+  AlertCircle,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import ThermalReceiptModal from '../components/ThermalReceiptModal';
 
+const PAGE_SIZE = 25;
+
+function getIstDateString(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(d);
+}
+
+function getIstPreset(preset) {
+  const todayStr = getIstDateString();
+  const [y, m, d] = todayStr.split('-').map(Number);
+  const utc = new Date(Date.UTC(y, m - 1, d));
+
+  if (preset === 'TODAY') return { start: todayStr, end: todayStr };
+  if (preset === 'YESTERDAY') {
+    const prev = new Date(utc);
+    prev.setUTCDate(prev.getUTCDate() - 1);
+    const s = prev.toISOString().slice(0, 10);
+    return { start: s, end: s };
+  }
+  if (preset === 'THIS_WEEK') {
+    const prev = new Date(utc);
+    prev.setUTCDate(prev.getUTCDate() - utc.getUTCDay());
+    return { start: prev.toISOString().slice(0, 10), end: todayStr };
+  }
+  if (preset === 'THIS_MONTH') {
+    return { start: `${y}-${String(m).padStart(2, '0')}-01`, end: todayStr };
+  }
+  return { start: todayStr, end: todayStr };
+}
+
+function formatInr(val) {
+  return `₹${Number(val || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })}`;
+}
+
+function getPaymentModesText(b) {
+  const modes = [];
+  if (b.payments?.cash > 0) modes.push('Cash');
+  if (b.payments?.upi > 0) modes.push('UPI');
+  if (b.payments?.card > 0) modes.push('Card');
+  if (b.payments?.credit > 0) modes.push('Credit');
+  return modes.length > 0 ? modes.join(' + ') : '—';
+}
+
 export default function Reports() {
   const { shop } = useAuth();
-  const [activeTab, setActiveTab] = useState('BILLING'); // BILLING, STOCK, CUSTOMERS, OVERVIEW, GST
+  const { toast } = useToast();
+
+  const initialDates = useMemo(() => getIstPreset('THIS_MONTH'), []);
+  const [activeTab, setActiveTab] = useState('BILLING'); // BILLING | NON_GST | STOCK | CUSTOMERS | OVERVIEW | GST
   const [dateRange, setDateRange] = useState('THIS_MONTH');
-  const [startDate, setStartDate] = useState(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0];
-  });
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [loading, setLoading] = useState(false);
+  const [startDate, setStartDate] = useState(initialDates.start);
+  const [endDate, setEndDate] = useState(initialDates.end);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
 
   // Data states
-  const [summaryData, setSummaryData] = useState({
-    summary: {},
-    topItems: [],
-    taxBreakdown: [],
-    expenseCategories: []
-  });
+  const [summaryData, setSummaryData] = useState({ summary: {}, topItems: [], taxBreakdown: [], expenseCategories: [] });
   const [billsHistory, setBillsHistory] = useState([]);
-  const [billsSearch, setBillsSearch] = useState('');
   const [stockReport, setStockReport] = useState({ summary: {}, items: [], recentMovements: [] });
-  const [stockSearch, setStockSearch] = useState('');
-  const [stockFilter, setStockFilter] = useState('ALL'); // ALL, LOW, OUT
   const [customerReport, setCustomerReport] = useState({ summary: {}, customers: [], recentLedger: [] });
+
+  // Filters, Sorting & Pagination
+  const [billsSearch, setBillsSearch] = useState('');
+  const [billsModeFilter, setBillsModeFilter] = useState('ALL');
+  const [stockSearch, setStockSearch] = useState('');
+  const [stockFilter, setStockFilter] = useState('ALL');
   const [customerSearch, setCustomerSearch] = useState('');
+  const [sortCol, setSortCol] = useState('date');
+  const [sortDir, setSortDir] = useState('desc');
+  const [page, setPage] = useState(1);
 
-  const { toast } = useToast();
-  // Selected Bill for Thermal Receipt Modal
-  const [selectedBill, setSelectedBill] = useState(null);
+  // Side Panel & Receipt Modal
+  const [detailBill, setDetailBill] = useState(null);
+  const [reprintBill, setReprintBill] = useState(null);
 
-  // Secret Without-GST / Non-GST Report Security States (Fn+F5 / Fn+F7)
+  // Secret Non-GST Report States (preserved)
   const [nonGstUnlocked, setNonGstUnlocked] = useState(false);
   const [showWithoutGstPrompt, setShowWithoutGstPrompt] = useState(false);
   const [withoutGstPasswordInput, setWithoutGstPasswordInput] = useState('');
   const [withoutGstError, setWithoutGstError] = useState('');
   const [verifyingPassword, setVerifyingPassword] = useState(false);
   const [nonGstSearch, setNonGstSearch] = useState('');
+
+  // Export
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [exportingType, setExportingType] = useState('');
 
   // Global Secret Hotkey Interceptor (Fn+F5 / F5 / Fn+F7 / F7)
   useEffect(() => {
@@ -83,7 +129,7 @@ export default function Reports() {
       const isF9 = e.key === 'F9' || e.code === 'F9';
       const isCtrlB = (e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B');
 
-      const matchesHotkey = 
+      const matchesHotkey =
         (targetHotkey === 'F5' && isF5 && !e.ctrlKey && !e.altKey) ||
         (targetHotkey === 'F7' && isF7 && !e.ctrlKey && !e.altKey) ||
         (targetHotkey === 'BOTH' && (isF5 || isF7) && !e.ctrlKey && !e.altKey) ||
@@ -91,15 +137,15 @@ export default function Reports() {
         (targetHotkey === 'ALT+F5' && isAltF5) ||
         (targetHotkey === 'F9' && isF9) ||
         (targetHotkey === 'CTRL+B' && isCtrlB) ||
-        (isF5) ||
-        (isF7);
+        isF5 ||
+        isF7;
 
       if (matchesHotkey) {
         e.preventDefault();
         e.stopPropagation();
         if (nonGstUnlocked) {
           setNonGstUnlocked(false);
-          setActiveTab(prev => (prev === 'NON_GST' ? 'BILLING' : prev));
+          setActiveTab((prev) => (prev === 'NON_GST' ? 'BILLING' : prev));
           toast.info('Non-GST Billing Report locked and concealed');
         } else {
           setWithoutGstPasswordInput('');
@@ -111,7 +157,7 @@ export default function Reports() {
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [shop?.withoutGstHotkey, nonGstUnlocked]);
+  }, [shop?.withoutGstHotkey, nonGstUnlocked, toast]);
 
   const handleVerifyWithoutGstPassword = async (e) => {
     e.preventDefault();
@@ -130,7 +176,7 @@ export default function Reports() {
         setShowWithoutGstPrompt(false);
         setWithoutGstPasswordInput('');
         setActiveTab('NON_GST');
-        toast.success('🟡 Non-GST / Estimate Billing Report Unlocked');
+        toast.success('Non-GST / Estimate Billing Report Unlocked');
       } else {
         setWithoutGstError('Incorrect secret password');
       }
@@ -143,1590 +189,695 @@ export default function Reports() {
 
   const handleDatePreset = (preset) => {
     setDateRange(preset);
-    const today = new Date();
-    let start = new Date();
-    let end = new Date();
-
-    if (preset === 'TODAY') {
-      // today
-    } else if (preset === 'YESTERDAY') {
-      start.setDate(today.getDate() - 1);
-      end.setDate(today.getDate() - 1);
-    } else if (preset === 'THIS_WEEK') {
-      const day = today.getDay();
-      start.setDate(today.getDate() - day);
-    } else if (preset === 'THIS_MONTH') {
-      start = new Date(today.getFullYear(), today.getMonth(), 1);
-    }
-
-    setStartDate(start.toISOString().split('T')[0]);
-    setEndDate(end.toISOString().split('T')[0]);
+    if (preset === 'CUSTOM') return;
+    const range = getIstPreset(preset);
+    setStartDate(range.start);
+    setEndDate(range.end);
   };
 
-  // Fetch report data
-  const fetchAllReports = async () => {
+  const fetchAllReports = useCallback(async () => {
+    if (startDate && endDate && startDate > endDate) {
+      setFetchError('Start date cannot be after end date');
+      return;
+    }
     setLoading(true);
+    setFetchError('');
     try {
-      const [sumRes, billsRes, stockRes, custRes] = await Promise.all([
+      const [sumRes, billsRes, stockRes, custRes] = await Promise.allSettled([
         axios.get('/api/reports/summary', { params: { startDate, endDate } }),
         axios.get('/api/reports/sales', { params: { startDate, endDate } }),
         axios.get('/api/reports/stock'),
         axios.get('/api/reports/customers')
       ]);
 
-      setSummaryData(sumRes.data || {});
-      setBillsHistory(billsRes.data?.bills || []);
-      setStockReport(stockRes.data || { summary: {}, items: [], recentMovements: [] });
-      setCustomerReport(custRes.data || { summary: {}, customers: [], recentLedger: [] });
+      if (sumRes.status === 'fulfilled') setSummaryData(sumRes.value.data || {});
+      if (billsRes.status === 'fulfilled') setBillsHistory(billsRes.value.data?.bills || []);
+      if (stockRes.status === 'fulfilled') setStockReport(stockRes.value.data || { summary: {}, items: [], recentMovements: [] });
+      if (custRes.status === 'fulfilled') setCustomerReport(custRes.value.data || { summary: {}, customers: [], recentLedger: [] });
+
+      if (sumRes.status === 'rejected' && billsRes.status === 'rejected') {
+        throw sumRes.reason;
+      }
     } catch (err) {
       console.error('Error fetching reports:', err);
+      setFetchError(err?.response?.data?.message || 'Failed to load reports');
     } finally {
       setLoading(false);
     }
-  };
+  }, [startDate, endDate]);
 
   useEffect(() => {
     fetchAllReports();
-  }, [startDate, endDate]);
+  }, [fetchAllReports]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, billsSearch, billsModeFilter, stockSearch, stockFilter, customerSearch, nonGstSearch]);
 
   const summary = summaryData.summary || {};
   const stockSummary = stockReport.summary || {};
   const customerSummary = customerReport.summary || {};
 
-  const isBillNonGst = (b) => {
-    return b.billType === 'NON_GST' || b.isGstBill === false || (b.billNo && b.billNo.toUpperCase().startsWith('EST'));
-  };
+  const isBillNonGst = (b) =>
+    b.billType === 'NON_GST' || b.isGstBill === false || (b.billNo && b.billNo.toUpperCase().startsWith('EST'));
 
-  // Standard GST Bills (Non-GST bills excluded for privacy)
-  const standardBills = billsHistory.filter((b) => !isBillNonGst(b));
-  const filteredBills = standardBills.filter((b) => {
-    const q = billsSearch.toLowerCase().trim();
-    if (!q) return true;
-    return (
-      (b.billNo && b.billNo.toLowerCase().includes(q)) ||
-      (b.customer?.name && b.customer.name.toLowerCase().includes(q)) ||
-      (b.customer?.phone && b.customer.phone.includes(q))
+  const standardBills = useMemo(() => billsHistory.filter((b) => !isBillNonGst(b)), [billsHistory]);
+  const nonGstBills = useMemo(() => billsHistory.filter((b) => isBillNonGst(b)), [billsHistory]);
+
+  const filteredBills = useMemo(() => {
+    const q = billsSearch.trim().toLowerCase();
+    const list = standardBills.filter((b) => {
+      if (billsModeFilter === 'CASH' && !(b.payments?.cash > 0)) return false;
+      if (billsModeFilter === 'UPI' && !(b.payments?.upi > 0)) return false;
+      if (billsModeFilter === 'CARD' && !(b.payments?.card > 0)) return false;
+      if (billsModeFilter === 'CREDIT' && !(b.payments?.credit > 0)) return false;
+      if (!q) return true;
+      return (
+        (b.billNo || '').toLowerCase().includes(q) ||
+        (b.customer?.name || '').toLowerCase().includes(q) ||
+        (b.customer?.phone || '').includes(q)
+      );
+    });
+    return [...list].sort((a, b) => {
+      if (sortCol === 'amount') {
+        const diff = (a.grandTotal || 0) - (b.grandTotal || 0);
+        return sortDir === 'asc' ? diff : -diff;
+      }
+      const diff = new Date(a.date).getTime() - new Date(b.date).getTime();
+      return sortDir === 'asc' ? diff : -diff;
+    });
+  }, [standardBills, billsModeFilter, billsSearch, sortCol, sortDir]);
+
+  const filteredNonGstBills = useMemo(() => {
+    const q = nonGstSearch.trim().toLowerCase();
+    return nonGstBills.filter(
+      (b) =>
+        !q ||
+        (b.billNo || '').toLowerCase().includes(q) ||
+        (b.customer?.name || '').toLowerCase().includes(q)
     );
-  });
+  }, [nonGstBills, nonGstSearch]);
 
-  // Non-GST / Estimate Bills (Accessible only via Fn+F5 / Fn+F7 secret unlock)
-  const nonGstBills = billsHistory.filter((b) => isBillNonGst(b));
-  const filteredNonGstBills = nonGstBills.filter((b) => {
-    const q = nonGstSearch.toLowerCase().trim();
-    if (!q) return true;
-    return (
-      (b.billNo && b.billNo.toLowerCase().includes(q)) ||
-      (b.customer?.name && b.customer.name.toLowerCase().includes(q)) ||
-      (b.customer?.phone && b.customer.phone.includes(q))
+  const filteredStock = useMemo(() => {
+    const q = stockSearch.trim().toLowerCase();
+    return (stockReport.items || []).filter((it) => {
+      const stk = Number(it.currentStock || 0);
+      if (stockFilter === 'OUT' && stk > 0) return false;
+      if (stockFilter === 'LOW' && (stk <= 0 || stk > Number(it.lowStockLevel || 5))) return false;
+      if (!q) return true;
+      return (it.name || '').toLowerCase().includes(q) || (it.category || '').toLowerCase().includes(q);
+    });
+  }, [stockReport.items, stockFilter, stockSearch]);
+
+  const filteredCustomers = useMemo(() => {
+    const q = customerSearch.trim().toLowerCase();
+    return (customerReport.customers || []).filter(
+      (c) => !q || (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q)
     );
-  });
+  }, [customerReport.customers, customerSearch]);
 
-  const filteredStockItems = (stockReport.items || []).filter((it) => {
-    const matchesSearch = !stockSearch.trim() || 
-      (it.name && it.name.toLowerCase().includes(stockSearch.toLowerCase())) ||
-      (it.code && it.code.toLowerCase().includes(stockSearch.toLowerCase())) ||
-      (it.category && it.category.toLowerCase().includes(stockSearch.toLowerCase()));
+  const activeRows = useMemo(() => {
+    if (activeTab === 'BILLING') return filteredBills;
+    if (activeTab === 'NON_GST') return filteredNonGstBills;
+    if (activeTab === 'STOCK') return filteredStock;
+    if (activeTab === 'CUSTOMERS') return filteredCustomers;
+    if (activeTab === 'OVERVIEW') return summaryData.topItems || [];
+    return summaryData.taxBreakdown || [];
+  }, [activeTab, filteredBills, filteredNonGstBills, filteredStock, filteredCustomers, summaryData]);
 
-    if (!matchesSearch) return false;
-    if (stockFilter === 'OUT') return it.currentStock <= 0;
-    if (stockFilter === 'LOW') return it.currentStock > 0 && it.currentStock <= (it.lowStockLevel || 5);
-    return true;
-  });
+  const totalPages = Math.max(1, Math.ceil(activeRows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedRows = useMemo(() => {
+    const startIdx = (safePage - 1) * PAGE_SIZE;
+    return activeRows.slice(startIdx, startIdx + PAGE_SIZE);
+  }, [activeRows, safePage]);
 
-  const filteredCustomers = (customerReport.customers || []).filter((c) => {
-    const q = customerSearch.toLowerCase().trim();
-    if (!q) return true;
-    return (
-      (c.name && c.name.toLowerCase().includes(q)) ||
-      (c.phone && c.phone.includes(q))
-    );
-  });
-
-  const addReportHeader = (doc, title, subtitle) => {
-    const shopName = shop?.shopName || 'Simple Retail Store';
-    const shopPhone = shop?.phone ? `Phone: ${shop.phone}` : '';
-    const shopAddress = shop?.address || '';
-
-    // Brand Header Bar
-    doc.setFillColor(15, 23, 42); // slate-900
-    doc.rect(0, 0, 210, 22, 'F');
-
-    // Shop Name & Details
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(13);
-    doc.setFont('helvetica', 'bold');
-    doc.text(shopName, 14, 10);
-
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(203, 213, 225);
-    const subText = [shopAddress, shopPhone].filter(Boolean).join(' • ');
-    if (subText) {
-      doc.text(subText, 14, 16);
-    }
-
-    // Report Title & Date
-    doc.setTextColor(15, 23, 42);
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text(title, 14, 31);
-
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100, 116, 139);
-    doc.text(subtitle, 14, 36);
-
-    const genDate = `Generated: ${new Date().toLocaleString('en-IN')}`;
-    doc.text(genDate, 210 - 14 - doc.getTextWidth(genDate), 36);
-
-    // Divider line
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.5);
-    doc.line(14, 39, 196, 39);
-  };
-
-  const addReportFooter = (doc) => {
-    const pageCount = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.setDrawColor(226, 232, 240);
-      doc.line(14, 285, 196, 285);
-      doc.text('Simple Billing System • Confidential Business Audit Report', 14, 290);
-      const pageStr = `Page ${i} of ${pageCount}`;
-      doc.text(pageStr, 210 - 14 - doc.getTextWidth(pageStr), 290);
+  const toggleSort = (col) => {
+    if (sortCol === col) setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+    else {
+      setSortCol(col);
+      setSortDir('desc');
     }
   };
 
-  const exportBillingPdf = () => {
-    const doc = new jsPDF('p', 'mm', 'a4');
-    const dateStr = `${startDate} to ${endDate}`;
-
-    addReportHeader(doc, 'Billing History & Sales Report', `Period: ${dateStr}`);
-
-    // Summary Cards Box
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(14, 42, 182, 17, 2, 2, 'FD');
-
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.setFont('helvetica', 'bold');
-    doc.text('TOTAL INVOICES', 18, 48);
-    doc.text('TOTAL REVENUE', 62, 48);
-    doc.text('CASH SALES', 108, 48);
-    doc.text('UPI SALES', 148, 48);
-
-    doc.setFontSize(9.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`${summary.totalBills || filteredBills.length}`, 18, 54);
-    doc.setTextColor(22, 101, 52);
-    doc.text(`Rs. ${(summary.totalSales || 0).toFixed(2)}`, 62, 54);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`Rs. ${(summary.cashSales || 0).toFixed(2)}`, 108, 54);
-    doc.text(`Rs. ${(summary.upiSales || 0).toFixed(2)}`, 148, 54);
-
-    const rows = filteredBills.map((b, idx) => [
-      idx + 1,
-      b.billNo || '-',
-      new Date(b.date).toLocaleDateString('en-IN') + ' ' + new Date(b.date).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-      b.customer?.name || 'Walk-in',
-      b.items?.length || 0,
-      b.payments?.credit > 0 ? 'Credit' : b.payments?.upi > 0 ? 'UPI' : b.payments?.card > 0 ? 'Card' : 'Cash',
-      `Rs. ${(b.grandTotal || 0).toFixed(2)}`
-    ]);
-
-    autoTable(doc, {
-      startY: 63,
-      head: [['#', 'Bill No', 'Date & Time', 'Customer', 'Items', 'Mode', 'Grand Total']],
-      body: rows,
-      theme: 'striped',
-      headStyles: {
-        fillColor: [15, 23, 42],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 7.5
-      },
-      bodyStyles: {
-        fontSize: 7.5,
-        textColor: [30, 41, 59]
-      },
-      columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 26, fontStyle: 'bold' },
-        2: { cellWidth: 38 },
-        3: { cellWidth: 42 },
-        4: { cellWidth: 16, halign: 'center' },
-        5: { cellWidth: 20, halign: 'center' },
-        6: { cellWidth: 30, halign: 'right', fontStyle: 'bold', textColor: [22, 101, 52] }
-      },
-      margin: { left: 14, right: 14, bottom: 15 }
-    });
-
-    addReportFooter(doc);
-    doc.save(`Billing_Report_${startDate}_to_${endDate}.pdf`);
-  };
-
-  const exportNonGstPdf = () => {
-    const doc = new jsPDF('p', 'mm', 'a4');
-    const dateStr = `${startDate} to ${endDate}`;
-
-    addReportHeader(doc, 'Non-GST / Estimate Billing Report', `Period: ${dateStr} • (Zero Tax / Estimate Serial)`);
-
-    // Summary Cards Box
-    doc.setFillColor(254, 243, 199);
-    doc.setDrawColor(245, 158, 11);
-    doc.roundedRect(14, 42, 182, 17, 2, 2, 'FD');
-
-    doc.setFontSize(7.5);
-    doc.setTextColor(146, 64, 14);
-    doc.setFont('helvetica', 'bold');
-    doc.text('TOTAL ESTIMATES', 18, 48);
-    doc.text('TOTAL REVENUE', 62, 48);
-    doc.text('CASH SALES', 108, 48);
-    doc.text('UPI SALES', 148, 48);
-
-    const nonGstTotal = filteredNonGstBills.reduce((s, b) => s + (b.grandTotal || 0), 0);
-    const nonGstCash = filteredNonGstBills.reduce((s, b) => s + (b.payments?.cash || 0), 0);
-    const nonGstUpi = filteredNonGstBills.reduce((s, b) => s + (b.payments?.upi || 0), 0);
-
-    doc.setFontSize(9.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`${filteredNonGstBills.length}`, 18, 54);
-    doc.setTextColor(180, 83, 9);
-    doc.text(`Rs. ${nonGstTotal.toFixed(2)}`, 62, 54);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`Rs. ${nonGstCash.toFixed(2)}`, 108, 54);
-    doc.text(`Rs. ${nonGstUpi.toFixed(2)}`, 148, 54);
-
-    const rows = filteredNonGstBills.map((b, idx) => [
-      idx + 1,
-      b.billNo || '-',
-      new Date(b.date).toLocaleDateString('en-IN') + ' ' + new Date(b.date).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-      b.customer?.name || 'Walk-in',
-      b.items?.length || 0,
-      b.payments?.credit > 0 ? 'Credit' : b.payments?.upi > 0 ? 'UPI' : b.payments?.card > 0 ? 'Card' : 'Cash',
-      `Rs. ${(b.grandTotal || 0).toFixed(2)}`
-    ]);
-
-    autoTable(doc, {
-      startY: 63,
-      head: [['#', 'Estimate No', 'Date & Time', 'Customer', 'Items', 'Mode', 'Grand Total']],
-      body: rows,
-      theme: 'striped',
-      headStyles: {
-        fillColor: [217, 119, 6],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 7.5
-      },
-      bodyStyles: {
-        fontSize: 7.5,
-        textColor: [30, 41, 59]
-      },
-      columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 26, fontStyle: 'bold' },
-        2: { cellWidth: 38 },
-        3: { cellWidth: 42 },
-        4: { cellWidth: 16, halign: 'center' },
-        5: { cellWidth: 20, halign: 'center' },
-        6: { cellWidth: 30, halign: 'right', fontStyle: 'bold', textColor: [180, 83, 9] }
-      },
-      margin: { left: 14, right: 14, bottom: 15 }
-    });
-
-    addReportFooter(doc);
-    doc.save(`Estimate_NonGST_Report_${startDate}_to_${endDate}.pdf`);
-  };
-
-  const exportStockPdf = () => {
-    const doc = new jsPDF('p', 'mm', 'a4');
-
-    addReportHeader(doc, 'Stock Valuation & Inventory Audit Report', `Filter: ${stockFilter}`);
-
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(14, 42, 182, 17, 2, 2, 'FD');
-
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.setFont('helvetica', 'bold');
-    doc.text('TOTAL PRODUCTS', 18, 48);
-    doc.text('RETAIL VALUATION', 60, 48);
-    doc.text('COST VALUATION', 108, 48);
-    doc.text('LOW / OUT OF STOCK', 150, 48);
-
-    doc.setFontSize(9.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`${stockSummary.totalItems || filteredStockItems.length} Products`, 18, 54);
-    doc.setTextColor(29, 78, 216);
-    doc.text(`Rs. ${(stockSummary.totalRetailValuation || 0).toFixed(2)}`, 60, 54);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`Rs. ${(stockSummary.totalCostValuation || 0).toFixed(2)}`, 108, 54);
-    doc.setTextColor(185, 28, 28);
-    doc.text(`${stockSummary.lowStockCount || 0} Low / ${stockSummary.outOfStockCount || 0} Out`, 150, 54);
-
-    const rows = filteredStockItems.map((it, idx) => {
-      const isOut = it.currentStock <= 0;
-      const isLow = it.currentStock <= (it.lowStockLevel || 5);
-      const valuation = Number(it.currentStock || 0) * Number(it.sellingPrice || 0);
-      const status = isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'Healthy';
-
-      return [
-        idx + 1,
-        it.name + (it.code ? ` (#${it.code})` : ''),
-        it.category || 'General',
-        `${it.currentStock} ${it.unit}`,
-        `Rs. ${(it.purchasePrice || 0).toFixed(2)}`,
-        `Rs. ${(it.sellingPrice || 0).toFixed(2)}`,
-        `Rs. ${valuation.toFixed(2)}`,
-        status
+  const handleExportActiveTab = async (type) => {
+    setExportMenuOpen(false);
+    if (activeRows.length === 0) {
+      toast.warning('No rows to export in the active tab');
+      return;
+    }
+    setExportingType(type);
+    try {
+      const { exportToExcel, exportToPdf } = await import('../utils/exportUtils');
+      const shopName = shop?.shopName || 'Simple Billing';
+      const generatedAt = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+      const metaLines = [
+        `Date Range: ${startDate} to ${endDate} (IST) | Tab: ${activeTab}`,
+        `Generated: ${generatedAt}`
       ];
-    });
 
-    autoTable(doc, {
-      startY: 63,
-      head: [['#', 'Product Name', 'Category', 'In Stock', 'Cost Rate', 'Selling Rate', 'Valuation', 'Status']],
-      body: rows,
-      theme: 'striped',
-      headStyles: {
-        fillColor: [15, 23, 42],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 7.5
-      },
-      bodyStyles: {
-        fontSize: 7.5,
-        textColor: [30, 41, 59]
-      },
-      columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 44, fontStyle: 'bold' },
-        2: { cellWidth: 26 },
-        3: { cellWidth: 20, halign: 'center', fontStyle: 'bold' },
-        4: { cellWidth: 20, halign: 'right' },
-        5: { cellWidth: 22, halign: 'right' },
-        6: { cellWidth: 24, halign: 'right', fontStyle: 'bold', textColor: [22, 101, 52] },
-        7: { cellWidth: 16, halign: 'center' }
-      },
-      margin: { left: 14, right: 14, bottom: 15 }
-    });
+      let columns = [];
+      let rows = activeRows;
+      let title = 'Report';
+      let filename = `report-${activeTab.toLowerCase()}-${startDate}-to-${endDate}`;
 
-    addReportFooter(doc);
-    doc.save(`Stock_Report_${new Date().toISOString().split('T')[0]}.pdf`);
-  };
+      if (activeTab === 'BILLING' || activeTab === 'NON_GST') {
+        title = activeTab === 'NON_GST' ? 'Estimate Bills Report' : 'Billing History Report';
+        columns = [
+          { header: 'Bill No', key: 'billNo', width: 15, accessor: (b) => b.billNo },
+          {
+            header: 'Date & Time',
+            key: 'date',
+            type: 'date',
+            width: 20,
+            accessor: (b) => b.date,
+            pdfValue: (b) => new Date(b.date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+          },
+          { header: 'Customer', key: 'customer', width: 22, accessor: (b) => b.customer?.name || 'Walk-in' },
+          { header: 'Mode', key: 'mode', width: 14, accessor: (b) => getPaymentModesText(b) },
+          { header: 'Total', key: 'total', type: 'currency', width: 15, accessor: (b) => Number(b.grandTotal || 0), pdfValue: (b) => formatInr(b.grandTotal) },
+          { header: 'Status', key: 'status', width: 12, accessor: (b) => b.status }
+        ];
+      } else if (activeTab === 'STOCK') {
+        title = 'Stock Valuation Report (Current)';
+        columns = [
+          { header: 'Product', key: 'name', width: 26, accessor: (it) => it.name },
+          { header: 'Category', key: 'category', width: 16, accessor: (it) => it.category || '—' },
+          { header: 'Stock', key: 'stock', type: 'number', width: 12, accessor: (it) => Number(it.currentStock || 0) },
+          { header: 'Unit', key: 'unit', width: 10, accessor: (it) => it.unit || 'pcs' },
+          { header: 'Cost Value', key: 'cost', type: 'currency', width: 15, accessor: (it) => Number(it.currentStock || 0) * Number(it.purchasePrice || 0), pdfValue: (it) => formatInr((it.currentStock || 0) * (it.purchasePrice || 0)) },
+          { header: 'Retail Value', key: 'retail', type: 'currency', width: 15, accessor: (it) => Number(it.currentStock || 0) * Number(it.sellingPrice || 0), pdfValue: (it) => formatInr((it.currentStock || 0) * (it.sellingPrice || 0)) }
+        ];
+      } else if (activeTab === 'CUSTOMERS') {
+        title = 'Customer Accounts Report (Current)';
+        columns = [
+          { header: 'Customer', key: 'name', width: 24, accessor: (c) => c.name },
+          { header: 'Phone', key: 'phone', width: 16, accessor: (c) => c.phone || '—' },
+          { header: 'Balance Due', key: 'due', type: 'currency', width: 16, accessor: (c) => Number(c.balanceDue || 0), pdfValue: (c) => formatInr(c.balanceDue) }
+        ];
+      } else if (activeTab === 'OVERVIEW') {
+        title = 'Top Selling Items Report';
+        columns = [
+          { header: 'Item Name', key: 'name', width: 28, accessor: (it) => it.name },
+          { header: 'Qty Sold', key: 'qty', type: 'number', width: 14, accessor: (it) => Number(it.quantity || 0) },
+          { header: 'Revenue', key: 'rev', type: 'currency', width: 16, accessor: (it) => Number(it.totalAmount || 0), pdfValue: (it) => formatInr(it.totalAmount) }
+        ];
+      } else {
+        title = 'GST Tax Breakdown Report';
+        columns = [
+          { header: 'GST Slab', key: 'slab', width: 14, accessor: (g) => g.slab },
+          { header: 'Taxable', key: 'taxable', type: 'currency', width: 16, accessor: (g) => Number(g.taxable || 0), pdfValue: (g) => formatInr(g.taxable) },
+          { header: 'CGST', key: 'cgst', type: 'currency', width: 15, accessor: (g) => Number(g.cgst || 0), pdfValue: (g) => formatInr(g.cgst) },
+          { header: 'SGST', key: 'sgst', type: 'currency', width: 15, accessor: (g) => Number(g.sgst || 0), pdfValue: (g) => formatInr(g.sgst) },
+          { header: 'Total Tax', key: 'total', type: 'currency', width: 16, accessor: (g) => Number(g.total || 0), pdfValue: (g) => formatInr(g.total) }
+        ];
+      }
 
-  const exportCustomerPdf = () => {
-    const doc = new jsPDF('p', 'mm', 'a4');
-
-    addReportHeader(doc, 'Customer Accounts & Outstanding Dues Report', 'Ledger balances directory');
-
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(14, 42, 182, 17, 2, 2, 'FD');
-
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.setFont('helvetica', 'bold');
-    doc.text('TOTAL CUSTOMERS', 18, 48);
-    doc.text('TOTAL BALANCE DUE', 70, 48);
-    doc.text('CUSTOMERS WITH PENDING DUES', 130, 48);
-
-    doc.setFontSize(9.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`${customerSummary.totalCustomers || filteredCustomers.length} Accounts`, 18, 54);
-    doc.setTextColor(180, 83, 9);
-    doc.text(`Rs. ${(customerSummary.totalDue || 0).toFixed(2)}`, 70, 54);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`${customerSummary.customersWithDue || 0} Accounts`, 130, 54);
-
-    const rows = filteredCustomers.map((c, idx) => [
-      idx + 1,
-      c.name,
-      c.phone || '-',
-      `Rs. ${(c.creditLimit || 0).toFixed(2)}`,
-      `Rs. ${(c.balanceDue || 0).toFixed(2)}`,
-      Number(c.balanceDue || 0) > 0 ? 'Pending Due' : 'All Clear'
-    ]);
-
-    autoTable(doc, {
-      startY: 63,
-      head: [['#', 'Customer Name', 'Phone Number', 'Credit Limit', 'Balance Due', 'Status']],
-      body: rows,
-      theme: 'striped',
-      headStyles: {
-        fillColor: [15, 23, 42],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 7.5
-      },
-      bodyStyles: {
-        fontSize: 7.5,
-        textColor: [30, 41, 59]
-      },
-      columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 54, fontStyle: 'bold' },
-        2: { cellWidth: 34 },
-        3: { cellWidth: 28, halign: 'right' },
-        4: { cellWidth: 32, halign: 'right', fontStyle: 'bold', textColor: [180, 83, 9] },
-        5: { cellWidth: 24, halign: 'center' }
-      },
-      margin: { left: 14, right: 14, bottom: 15 }
-    });
-
-    addReportFooter(doc);
-    doc.save(`Customer_Accounts_Report_${new Date().toISOString().split('T')[0]}.pdf`);
-  };
-
-  const exportFinancialOverviewPdf = () => {
-    const doc = new jsPDF('p', 'mm', 'a4');
-    const dateStr = `${startDate} to ${endDate}`;
-
-    addReportHeader(doc, 'Executive Sales & GST Financial Report', `Period: ${dateStr}`);
-
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(14, 42, 182, 22, 2, 2, 'FD');
-
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.setFont('helvetica', 'bold');
-    doc.text('TOTAL SALES', 18, 48);
-    doc.text('ESTIMATED PROFIT', 62, 48);
-    doc.text('TOTAL EXPENSES', 110, 48);
-    doc.text('TAX COLLECTED', 152, 48);
-
-    doc.setFontSize(10.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`Rs. ${(summary.totalSales || 0).toFixed(2)}`, 18, 55);
-    doc.setTextColor(22, 101, 52);
-    doc.text(`Rs. ${(summary.estimatedProfit || 0).toFixed(2)}`, 62, 55);
-    doc.setTextColor(225, 29, 72);
-    doc.text(`Rs. ${(summary.totalExpenses || 0).toFixed(2)}`, 110, 55);
-    doc.setTextColor(37, 99, 235);
-    doc.text(`Rs. ${(summary.totalTax || 0).toFixed(2)}`, 152, 55);
-
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(`Cash: Rs. ${(summary.cashSales || 0).toFixed(2)} • UPI: Rs. ${(summary.upiSales || 0).toFixed(2)} • Card: Rs. ${(summary.cardSales || 0).toFixed(2)} • Credit: Rs. ${(summary.creditSales || 0).toFixed(2)}`, 18, 61);
-
-    let currentY = 69;
-
-    if (summaryData.topItems && summaryData.topItems.length > 0) {
-      doc.setFontSize(9.5);
-      doc.setTextColor(15, 23, 42);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Top Selling Products', 14, currentY);
-
-      const itemRows = summaryData.topItems.map((it, idx) => [
-        idx + 1,
-        it.name,
-        `${it.quantity} ${it.unit}`,
-        `Rs. ${(it.totalAmount || 0).toFixed(2)}`
-      ]);
-
-      autoTable(doc, {
-        startY: currentY + 3,
-        head: [['#', 'Product Name', 'Quantity Sold', 'Total Revenue']],
-        body: itemRows,
-        theme: 'striped',
-        headStyles: { fillColor: [15, 23, 42], fontSize: 7.5 },
-        bodyStyles: { fontSize: 7.5 },
-        columnStyles: {
-          0: { cellWidth: 10, halign: 'center' },
-          1: { cellWidth: 80, fontStyle: 'bold' },
-          2: { cellWidth: 42, halign: 'center' },
-          3: { cellWidth: 50, halign: 'right', fontStyle: 'bold', textColor: [22, 101, 52] }
-        },
-        margin: { left: 14, right: 14 }
-      });
-
-      currentY = doc.lastAutoTable.finalY + 8;
-    }
-
-    if (summaryData.taxBreakdown && summaryData.taxBreakdown.length > 0) {
-      doc.setFontSize(9.5);
-      doc.setTextColor(15, 23, 42);
-      doc.setFont('helvetica', 'bold');
-      doc.text('GST Tax Slab Summary (For CA / Filing)', 14, currentY);
-
-      const taxRows = summaryData.taxBreakdown.map((row) => [
-        row.slab,
-        `Rs. ${(row.taxable || 0).toFixed(2)}`,
-        `Rs. ${(row.cgst || 0).toFixed(2)}`,
-        `Rs. ${(row.sgst || 0).toFixed(2)}`,
-        `Rs. ${(row.total || 0).toFixed(2)}`
-      ]);
-
-      autoTable(doc, {
-        startY: currentY + 3,
-        head: [['GST Slab', 'Taxable Amount', 'CGST', 'SGST', 'Total GST Tax']],
-        body: taxRows,
-        theme: 'striped',
-        headStyles: { fillColor: [30, 41, 59], fontSize: 7.5 },
-        bodyStyles: { fontSize: 7.5 },
-        columnStyles: {
-          0: { cellWidth: 26, fontStyle: 'bold' },
-          1: { cellWidth: 40, halign: 'right' },
-          2: { cellWidth: 38, halign: 'right' },
-          3: { cellWidth: 38, halign: 'right' },
-          4: { cellWidth: 40, halign: 'right', fontStyle: 'bold', textColor: [29, 78, 216] }
-        },
-        margin: { left: 14, right: 14 }
-      });
-    }
-
-    addReportFooter(doc);
-    doc.save(`Sales_Financial_Report_${startDate}_to_${endDate}.pdf`);
-  };
-
-  const handleExportCurrentTabPdf = () => {
-    if (activeTab === 'BILLING') {
-      exportBillingPdf();
-    } else if (activeTab === 'NON_GST') {
-      exportNonGstPdf();
-    } else if (activeTab === 'STOCK') {
-      exportStockPdf();
-    } else if (activeTab === 'CUSTOMERS') {
-      exportCustomerPdf();
-    } else {
-      exportFinancialOverviewPdf();
+      if (type === 'xlsx') {
+        await exportToExcel({ filename, sheetName: activeTab, shopName, title, metaLines, columns, rows });
+        toast.success('Exported report to Excel');
+      } else {
+        await exportToPdf({ filename, orientation: 'landscape', shopName, title, metaLines, columns, rows });
+        toast.success('Exported report to PDF');
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Export failed');
+    } finally {
+      setExportingType('');
     }
   };
 
   return (
-    <div className="space-y-4 pb-12 print:p-0">
-      {/* Top Header */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-brand-600" />
-            Store Reports &amp; History
-          </h1>
-          <p className="text-xs text-slate-500 font-medium">
-            Complete audit records for Billing, Inventory Stock movements, and Customer Accounts
-          </p>
-        </div>
+    <div className="flex-1 min-h-0 flex flex-col w-full p-3 gap-2.5 bg-[#F7F8FA] dark:bg-[#0B111E] text-[#18202F] dark:text-[#F1F5F9] lg:h-full lg:overflow-hidden">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0 no-print">
+        <h1 className="text-[20px] font-semibold tracking-tight">Reports</h1>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleExportCurrentTabPdf}
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs transition shadow-xs active:scale-98"
-            title="Download active report as PDF file"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export PDF</span>
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              disabled={!!exportingType || loading}
+              onClick={() => setExportMenuOpen((p) => !p)}
+              className="dash-btn-flat h-[36px] px-3 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] bg-white dark:bg-[#131C31] hover:bg-[#F3F4F6] text-[13px] font-medium inline-flex items-center gap-1.5"
+            >
+              <Download className="w-4 h-4 text-[#2454D6]" />
+              <span>{exportingType ? 'Exporting...' : 'Export'}</span>
+            </button>
+            {exportMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setExportMenuOpen(false)} />
+                <div className="dash-dropdown absolute right-0 mt-1.5 w-44 rounded-[8px] border border-[#E5E7EB] dark:border-[#25324D] bg-white dark:bg-[#131C31] p-1 z-50 text-[13px] shadow-lg">
+                  <button type="button" onClick={() => handleExportActiveTab('xlsx')} className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] hover:bg-[#F3F4F6] text-left font-medium">
+                    <FileSpreadsheet className="w-4 h-4 text-[#0F7B4F]" />
+                    <span>Excel (.xlsx)</span>
+                  </button>
+                  <button type="button" onClick={() => handleExportActiveTab('pdf')} className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] hover:bg-[#F3F4F6] text-left font-medium">
+                    <FileText className="w-4 h-4 text-[#C42B2B]" />
+                    <span>PDF</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
 
           <button
+            type="button"
             onClick={() => window.print()}
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs transition border border-slate-300 active:scale-98"
+            className="dash-btn-flat h-[36px] px-3.5 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold inline-flex items-center gap-1.5"
           >
-            <Printer className="w-4 h-4 text-slate-600" />
-            <span>Print Report</span>
+            <Printer className="w-4 h-4" />
+            <span>Print</span>
           </button>
         </div>
       </div>
 
-      {/* Date Range Preset & Filter Bar */}
-      <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Single Filter Row */}
+      <div className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] p-2 flex flex-wrap items-center justify-between gap-2 shrink-0 no-print">
+        <div className="inline-flex flex-wrap items-center gap-1 bg-[#F7F8FA] dark:bg-[#0F1626] p-0.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D]">
           {[
             { id: 'TODAY', label: 'Today' },
             { id: 'YESTERDAY', label: 'Yesterday' },
-            { id: 'THIS_WEEK', label: 'This Week' },
-            { id: 'THIS_MONTH', label: 'This Month' },
+            { id: 'THIS_WEEK', label: 'This week' },
+            { id: 'THIS_MONTH', label: 'This month' },
             { id: 'CUSTOM', label: 'Custom' }
-          ].map((preset) => (
+          ].map((p) => (
             <button
-              key={preset.id}
-              onClick={() => handleDatePreset(preset.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
-                dateRange === preset.id
-                  ? 'bg-slate-900 text-white '
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              key={p.id}
+              type="button"
+              onClick={() => handleDatePreset(p.id)}
+              className={`px-2.5 h-[30px] rounded-[4px] text-[12px] font-medium transition ${
+                dateRange === p.id
+                  ? 'bg-[#EEF3FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD] font-semibold'
+                  : 'text-[#5B6474] hover:text-[#18202F]'
               }`}
             >
-              {preset.label}
+              {p.label}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
-          <Calendar className="w-4 h-4 text-brand-600 shrink-0" />
+        <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
           <input
             type="date"
             value={startDate}
             onChange={(e) => {
-              setStartDate(e.target.value);
               setDateRange('CUSTOM');
+              setStartDate(e.target.value);
             }}
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
+            className="h-[34px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] font-medium"
           />
-          <span className="text-slate-400 font-semibold">to</span>
+          <span className="text-[#5B6474]">to</span>
           <input
             type="date"
             value={endDate}
             onChange={(e) => {
-              setEndDate(e.target.value);
               setDateRange('CUSTOM');
+              setEndDate(e.target.value);
             }}
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
+            className="h-[34px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] font-medium"
           />
         </div>
       </div>
 
-      {/* High-Level KPI Summary Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Total Sales</span>
-            <Receipt className="w-4 h-4 text-brand-600" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-slate-900">
-            ₹{(summary.totalSales || 0).toFixed(2)}
-          </div>
-          <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-            {summary.totalBills || 0} Bills Generated
+      {/* Compact Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
+        <div className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] px-3 py-2">
+          <div className="text-[11px] font-medium text-[#5B6474]">Total sales ({summary.totalBills || 0} bills)</div>
+          <div className="text-[16px] font-bold tabular-nums mt-0.5">{formatInr(summary.totalSales)}</div>
+        </div>
+        <div className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] px-3 py-2">
+          <div className="text-[11px] font-medium text-[#5B6474]">Cash / UPI</div>
+          <div className="text-[14px] font-bold tabular-nums mt-0.5 text-[#0F7B4F]">
+            {formatInr(summary.cashSales)} <span className="text-[#5B6474] font-normal">/</span> {formatInr(summary.upiSales)}
           </div>
         </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Cash Collection</span>
-            <IndianRupee className="w-4 h-4 text-emerald-600" />
+        <div className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] px-3 py-2">
+          <div className="text-[11px] font-medium text-[#5B6474]">
+            Stock valuation (Current • {stockSummary.totalItems || 0} items)
           </div>
-          <div className="text-xl sm:text-2xl font-black text-emerald-700">
-            ₹{(summary.cashSales || 0).toFixed(2)}
-          </div>
-          <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-            UPI: ₹{(summary.upiSales || 0).toFixed(2)}
+          <div className="text-[16px] font-bold tabular-nums mt-0.5 text-[#2454D6]">
+            {formatInr(stockSummary.totalRetailValuation)}
           </div>
         </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Stock Valuation</span>
-            <Package className="w-4 h-4 text-blue-600" />
+        <div className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] px-3 py-2">
+          <div className="text-[11px] font-medium text-[#5B6474]">
+            Customer dues (Current • {customerSummary.customersWithDue || 0})
           </div>
-          <div className="text-xl sm:text-2xl font-black text-blue-700">
-            ₹{(stockSummary.totalRetailValuation || 0).toFixed(2)}
-          </div>
-          <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-            Cost: ₹{(stockSummary.totalCostValuation || 0).toFixed(2)} ({stockSummary.totalItems || 0} items)
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Customer Dues</span>
-            <Users className="w-4 h-4 text-amber-600" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-amber-700">
-            ₹{(customerSummary.totalDue || 0).toFixed(2)}
-          </div>
-          <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-            {customerSummary.customersWithDue || 0} Customers Pending
+          <div className={`text-[16px] font-bold tabular-nums mt-0.5 ${(customerSummary.totalDue || 0) > 0 ? 'text-[#C42B2B]' : ''}`}>
+            {formatInr(customerSummary.totalDue)}
           </div>
         </div>
       </div>
 
-      {/* Main Report Category Tabs */}
-      <div className="flex items-center justify-between gap-1.5 overflow-x-auto pb-1 border-b border-slate-200 no-scrollbar">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      {/* Underline Tabs */}
+      <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] dark:border-[#25324D] overflow-x-auto thin-scrollbar shrink-0 no-print">
+        <div className="flex items-center gap-1">
           {[
-            { id: 'BILLING', label: '🧾 Billing History', count: standardBills.length },
-            ...(nonGstUnlocked ? [{ id: 'NON_GST', label: '🟡 Non-GST / Estimate Bills', count: nonGstBills.length, isSecret: true }] : []),
-            { id: 'STOCK', label: '📦 Stock History', count: stockReport.items?.length },
-            { id: 'CUSTOMERS', label: '👥 Customer History', count: customerReport.customers?.length },
-            { id: 'OVERVIEW', label: '📊 Sales & Financials' },
-            { id: 'GST', label: '📑 GST Tax Breakdown' }
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setActiveTab(t.id)}
-              className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center gap-1.5 ${
-                activeTab === t.id
-                  ? t.isSecret
-                    ? 'bg-amber-500 text-slate-950 shadow-xs'
-                    : 'bg-brand-500 text-white shadow-xs'
-                  : t.isSecret
-                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200'
-                    : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
-              }`}
-            >
-              <span>{t.label}</span>
-              {t.count !== undefined && (
-                <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-black border ${
-                  t.isSecret
-                    ? 'bg-white/80 text-amber-950 border-amber-300'
-                    : 'bg-white/70 text-white border-slate-200/50'
-                }`}>
-                  {t.count}
-                </span>
-              )}
-            </button>
-          ))}
+            { id: 'BILLING', label: 'Billing History', icon: Receipt, count: standardBills.length },
+            ...(nonGstUnlocked ? [{ id: 'NON_GST', label: 'Estimate Bills', icon: Lock, count: nonGstBills.length }] : []),
+            { id: 'STOCK', label: 'Stock History', icon: Package, count: stockReport.items?.length ?? 0 },
+            { id: 'CUSTOMERS', label: 'Customer History', icon: Users, count: customerReport.customers?.length ?? 0 },
+            { id: 'OVERVIEW', label: 'Sales & Financials', icon: TrendingUp },
+            { id: 'GST', label: 'GST Tax Breakdown', icon: Percent }
+          ].map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`px-3 py-2 text-[13px] font-medium border-b-2 transition inline-flex items-center gap-1.5 whitespace-nowrap ${
+                  active
+                    ? 'border-[#2454D6] text-[#2454D6] dark:text-[#60A5FA] font-semibold'
+                    : 'border-transparent text-[#5B6474] hover:text-[#18202F]'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{t.label}</span>
+                {t.count !== undefined && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
+                      active
+                        ? 'bg-[#EEF3FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD]'
+                        : 'bg-[#F3F4F6] text-[#5B6474] dark:bg-[#1B2742] dark:text-[#94A3B8]'
+                    }`}
+                  >
+                    {t.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {nonGstUnlocked && (
           <button
+            type="button"
             onClick={() => {
               setNonGstUnlocked(false);
-              setActiveTab(prev => (prev === 'NON_GST' ? 'BILLING' : prev));
-              toast.info('Non-GST Billing Report locked and concealed');
+              setActiveTab((p) => (p === 'NON_GST' ? 'BILLING' : p));
             }}
-            className="shrink-0 flex items-center gap-1 px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold rounded-xl border border-amber-300 transition"
-            title="Lock and conceal Non-GST bills"
+            className="px-2.5 py-1 rounded text-[11px] font-semibold bg-[#FEF3C7] text-[#92400E] shrink-0"
           >
-            <Lock className="w-3.5 h-3.5" />
-            <span>Lock Non-GST</span>
+            Lock Non-GST
           </button>
         )}
       </div>
 
-      {/* ========================================================================= */}
-      {/* TAB 1: BILLING HISTORY REPORT */}
-      {/* ========================================================================= */}
-      {activeTab === 'BILLING' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden space-y-3 p-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-brand-600" />
-                Billing History Log
-              </h3>
-              <p className="text-xs text-slate-500 font-medium">
-                Detailed record of all invoices generated in the selected period
-              </p>
-            </div>
-
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search bill # or customer..."
-                value={billsSearch}
-                onChange={(e) => setBillsSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
-              />
-            </div>
+      {/* Error Banner */}
+      {fetchError && (
+        <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-[8px] px-3.5 py-2 flex items-center justify-between gap-2 shrink-0 no-print">
+          <div className="flex items-center gap-2 text-[#C42B2B] text-[13px] font-medium">
+            <AlertCircle className="w-4 h-4" />
+            <span>{fetchError}</span>
           </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left min-w-[700px]">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th className="px-4 py-3">Bill No</th>
-                  <th className="px-4 py-3">Date &amp; Time</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3 text-center">Items</th>
-                  <th className="px-4 py-3 text-center">Payment Mode</th>
-                  <th className="px-4 py-3 text-right">Grand Total</th>
-                  <th className="px-4 py-3 text-center">Receipt</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium">
-                {filteredBills.length === 0 ? (
-                  <tr>
-                    <td colSpan="7" className="text-center py-12 text-slate-400 font-bold">
-                      No bills found for the selected period
-                    </td>
-                  </tr>
-                ) : (
-                  filteredBills.map((b) => (
-                    <tr key={b._id} className="hover:bg-slate-50/70 transition">
-                      <td className="px-4 py-3 font-black text-slate-900 font-mono">
-                        {b.billNo}
-                      </td>
-                      <td className="px-4 py-3 text-slate-500">
-                        {new Date(b.date).toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric'
-                        })} • {new Date(b.date).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-                      </td>
-                      <td className="px-4 py-3 font-bold text-slate-800">
-                        {b.customer?.name || 'Walk-in Customer'}
-                        {b.customer?.phone && (
-                          <span className="block text-[10px] text-slate-400 font-normal">{b.customer.phone}</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center font-bold text-slate-600">
-                        {b.items?.length || 0}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${
-                          b.payments?.credit > 0
-                            ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                            : b.payments?.upi > 0
-                            ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                            : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                        }`}>
-                          {b.payments?.credit > 0
-                            ? 'Credit'
-                            : b.payments?.upi > 0
-                            ? 'UPI'
-                            : b.payments?.card > 0
-                            ? 'Card'
-                            : 'Cash'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-black text-slate-900 text-sm">
-                        ₹{(b.grandTotal || 0).toFixed(2)}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <button
-                          onClick={() => setSelectedBill(b)}
-                          className="px-2.5 py-1 bg-brand-50 hover:bg-brand-100 text-brand-900 font-bold rounded-lg text-[11px] border border-brand-200 transition flex items-center gap-1 mx-auto"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-brand-600" />
-                          <span>View</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <button type="button" onClick={fetchAllReports} className="h-[30px] px-3 rounded-[6px] bg-[#2454D6] text-white text-[12px] font-semibold inline-flex items-center gap-1">
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </button>
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* TAB: NON-GST / ESTIMATE BILLING REPORT (SECRET UNLOCK) */}
-      {/* ========================================================================= */}
-      {activeTab === 'NON_GST' && nonGstUnlocked && (
-        <div className="bg-white rounded-2xl border-2 border-amber-300 shadow-xs overflow-hidden space-y-4 p-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/70 p-3.5 rounded-xl border border-amber-200">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
-                <h3 className="font-black text-amber-950 text-base flex items-center gap-2">
-                  <Shield className="w-5 h-5 text-amber-600" />
-                  Non-GST / Estimate Billing History
-                </h3>
-                <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[10px] font-black tracking-wide uppercase">
-                  Confidential
-                </span>
-              </div>
-              <p className="text-xs text-amber-800 font-medium mt-0.5">
-                Audit record of all zero-tax estimate bills created in this period
-              </p>
+      {/* Unified Tab Table Container */}
+      <div className="flex-1 min-h-0 bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] flex flex-col overflow-hidden">
+        {/* Per-tab Search / Filter Sub-bar */}
+        {(activeTab === 'BILLING' || activeTab === 'STOCK' || activeTab === 'CUSTOMERS' || activeTab === 'NON_GST') && (
+          <div className="px-3 py-2 border-b border-[#E5E7EB] dark:border-[#25324D] flex flex-wrap items-center gap-2 shrink-0 no-print">
+            <div className="relative flex-1 min-w-[180px] max-w-sm">
+              <Search className="w-3.5 h-3.5 text-[#5B6474] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={
+                  activeTab === 'BILLING'
+                    ? billsSearch
+                    : activeTab === 'STOCK'
+                    ? stockSearch
+                    : activeTab === 'CUSTOMERS'
+                    ? customerSearch
+                    : nonGstSearch
+                }
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (activeTab === 'BILLING') setBillsSearch(v);
+                  else if (activeTab === 'STOCK') setStockSearch(v);
+                  else if (activeTab === 'CUSTOMERS') setCustomerSearch(v);
+                  else setNonGstSearch(v);
+                }}
+                placeholder="Search..."
+                className="w-full h-[32px] pl-8 pr-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[12px]"
+              />
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-amber-600 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search estimate # or customer..."
-                  value={nonGstSearch}
-                  onChange={(e) => setNonGstSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-amber-500"
-                />
-              </div>
-
-              <button
-                onClick={exportNonGstPdf}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs transition shadow-xs shrink-0"
+            {activeTab === 'BILLING' && (
+              <select
+                value={billsModeFilter}
+                onChange={(e) => setBillsModeFilter(e.target.value)}
+                className="h-[32px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] rounded-[6px] text-[12px] font-medium"
               >
-                <Download className="w-4 h-4" />
-                <span>Export PDF</span>
+                <option value="ALL">All payment modes</option>
+                <option value="CASH">Cash</option>
+                <option value="UPI">UPI</option>
+                <option value="CARD">Card</option>
+                <option value="CREDIT">Udhar</option>
+              </select>
+            )}
+
+            {activeTab === 'STOCK' && (
+              <select
+                value={stockFilter}
+                onChange={(e) => setStockFilter(e.target.value)}
+                className="h-[32px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] rounded-[6px] text-[12px] font-medium"
+              >
+                <option value="ALL">All stock</option>
+                <option value="LOW">Low stock</option>
+                <option value="OUT">Out of stock</option>
+              </select>
+            )}
+          </div>
+        )}
+
+        {/* Scrollable Table */}
+        <div className="flex-1 min-h-0 overflow-auto thin-scrollbar">
+          {loading ? (
+            <div className="p-4 space-y-2 animate-pulse">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <div key={i} className="h-9 bg-[#F3F4F6] dark:bg-[#1B2742] rounded" />
+              ))}
+            </div>
+          ) : paginatedRows.length === 0 ? (
+            <div className="py-12 text-center text-[13px] text-[#5B6474]">
+              No records found for this filter.
+            </div>
+          ) : (
+            <table className="w-full text-[13px] text-left border-collapse">
+              <thead className="sticky top-0 z-10 bg-[#F7F8FA] dark:bg-[#0F1626] border-b border-[#E5E7EB] dark:border-[#25324D] text-[12px] font-semibold text-[#5B6474]">
+                {(activeTab === 'BILLING' || activeTab === 'NON_GST') && (
+                  <tr>
+                    <th className="px-4 py-2.5">Bill no</th>
+                    <th className="px-4 py-2.5">
+                      <button type="button" onClick={() => toggleSort('date')} className="inline-flex items-center gap-1">
+                        <span>Date &amp; time</span>
+                        <ArrowUpDown className="w-3.5 h-3.5" />
+                      </button>
+                    </th>
+                    <th className="px-4 py-2.5">Customer</th>
+                    <th className="px-4 py-2.5">Payment mode</th>
+                    <th className="px-4 py-2.5 text-right">
+                      <button type="button" onClick={() => toggleSort('amount')} className="inline-flex items-center gap-1 ml-auto">
+                        <span>Total</span>
+                        <ArrowUpDown className="w-3.5 h-3.5" />
+                      </button>
+                    </th>
+                  </tr>
+                )}
+                {activeTab === 'STOCK' && (
+                  <tr>
+                    <th className="px-4 py-2.5">Product</th>
+                    <th className="px-4 py-2.5">Category</th>
+                    <th className="px-4 py-2.5 text-right">Stock</th>
+                    <th className="px-4 py-2.5 text-right">Cost value</th>
+                    <th className="px-4 py-2.5 text-right">Retail value</th>
+                  </tr>
+                )}
+                {activeTab === 'CUSTOMERS' && (
+                  <tr>
+                    <th className="px-4 py-2.5">Customer</th>
+                    <th className="px-4 py-2.5">Phone</th>
+                    <th className="px-4 py-2.5 text-right">Balance due</th>
+                  </tr>
+                )}
+                {activeTab === 'OVERVIEW' && (
+                  <tr>
+                    <th className="px-4 py-2.5">Top selling item</th>
+                    <th className="px-4 py-2.5 text-right">Qty sold</th>
+                    <th className="px-4 py-2.5 text-right">Revenue</th>
+                  </tr>
+                )}
+                {activeTab === 'GST' && (
+                  <tr>
+                    <th className="px-4 py-2.5">GST slab</th>
+                    <th className="px-4 py-2.5 text-right">Taxable</th>
+                    <th className="px-4 py-2.5 text-right">CGST</th>
+                    <th className="px-4 py-2.5 text-right">SGST</th>
+                    <th className="px-4 py-2.5 text-right">Total tax</th>
+                  </tr>
+                )}
+              </thead>
+              <tbody className="divide-y divide-[#E5E7EB] dark:divide-[#25324D]">
+                {(activeTab === 'BILLING' || activeTab === 'NON_GST') &&
+                  paginatedRows.map((b) => (
+                    <tr
+                      key={b._id}
+                      onClick={() => setDetailBill(b)}
+                      className="hover:bg-[#F7F8FA] dark:hover:bg-[#1B2742] cursor-pointer"
+                    >
+                      <td className="px-4 py-2.5 font-mono font-semibold">{b.billNo}</td>
+                      <td className="px-4 py-2.5 text-[#5B6474] tabular-nums">
+                        {new Date(b.date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                      </td>
+                      <td className="px-4 py-2.5 font-medium">{b.customer?.name || 'Walk-in'}</td>
+                      <td className="px-4 py-2.5 text-[#5B6474]">{getPaymentModesText(b)}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatInr(b.grandTotal)}</td>
+                    </tr>
+                  ))}
+                {activeTab === 'STOCK' &&
+                  paginatedRows.map((it) => (
+                    <tr key={it._id} className="hover:bg-[#F7F8FA] dark:hover:bg-[#1B2742]">
+                      <td className="px-4 py-2.5 font-medium">{it.name}</td>
+                      <td className="px-4 py-2.5 text-[#5B6474]">{it.category || '—'}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{it.currentStock} {it.unit}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{formatInr((it.currentStock || 0) * (it.purchasePrice || 0))}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatInr((it.currentStock || 0) * (it.sellingPrice || 0))}</td>
+                    </tr>
+                  ))}
+                {activeTab === 'CUSTOMERS' &&
+                  paginatedRows.map((c) => (
+                    <tr key={c._id} className="hover:bg-[#F7F8FA] dark:hover:bg-[#1B2742]">
+                      <td className="px-4 py-2.5 font-medium">{c.name}</td>
+                      <td className="px-4 py-2.5 text-[#5B6474] tabular-nums">{c.phone || '—'}</td>
+                      <td className={`px-4 py-2.5 text-right font-semibold tabular-nums ${c.balanceDue > 0 ? 'text-[#C42B2B]' : 'text-[#0F7B4F]'}`}>
+                        {formatInr(c.balanceDue)}
+                      </td>
+                    </tr>
+                  ))}
+                {activeTab === 'OVERVIEW' &&
+                  paginatedRows.map((it, i) => (
+                    <tr key={i} className="hover:bg-[#F7F8FA] dark:hover:bg-[#1B2742]">
+                      <td className="px-4 py-2.5 font-medium">{it.name}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{it.quantity} {it.unit}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatInr(it.totalAmount)}</td>
+                    </tr>
+                  ))}
+                {activeTab === 'GST' &&
+                  paginatedRows.map((g, i) => (
+                    <tr key={i} className="hover:bg-[#F7F8FA] dark:hover:bg-[#1B2742]">
+                      <td className="px-4 py-2.5 font-semibold">{g.slab}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{formatInr(g.taxable)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{formatInr(g.cgst)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{formatInr(g.sgst)}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{formatInr(g.total)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* Pagination Footer */}
+        {!loading && activeRows.length > 0 && (
+          <div className="px-3.5 py-2 border-t border-[#E5E7EB] dark:border-[#25324D] bg-[#F7F8FA] dark:bg-[#0F1626] flex items-center justify-between text-[12px] text-[#5B6474] shrink-0 no-print">
+            <span className="tabular-nums">
+              Showing {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, activeRows.length)} of {activeRows.length}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button type="button" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="h-[30px] px-2.5 rounded-[6px] border border-[#E5E7EB] bg-white disabled:opacity-40 inline-flex items-center gap-1">
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Prev</span>
+              </button>
+              <span className="px-2 font-medium tabular-nums text-[#18202F]">{safePage} / {totalPages}</span>
+              <button type="button" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="h-[30px] px-2.5 rounded-[6px] border border-[#E5E7EB] bg-white disabled:opacity-40 inline-flex items-center gap-1">
+                <span>Next</span>
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
+        )}
+      </div>
 
-          {/* Metrics summary cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-200">
-              <span className="text-[10px] font-bold uppercase text-amber-700 tracking-wider">Total Estimates</span>
-              <div className="text-lg font-black text-amber-950 mt-0.5">{filteredNonGstBills.length}</div>
-            </div>
-            <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-200">
-              <span className="text-[10px] font-bold uppercase text-amber-700 tracking-wider">Total Revenue</span>
-              <div className="text-lg font-black text-amber-800 mt-0.5">
-                ₹{filteredNonGstBills.reduce((s, b) => s + (b.grandTotal || 0), 0).toFixed(2)}
-              </div>
-            </div>
-            <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-200">
-              <span className="text-[10px] font-bold uppercase text-amber-700 tracking-wider">Cash Revenue</span>
-              <div className="text-lg font-black text-emerald-700 mt-0.5">
-                ₹{filteredNonGstBills.reduce((s, b) => s + (b.payments?.cash || 0), 0).toFixed(2)}
-              </div>
-            </div>
-            <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-200">
-              <span className="text-[10px] font-bold uppercase text-amber-700 tracking-wider">UPI / Card</span>
-              <div className="text-lg font-black text-blue-700 mt-0.5">
-                ₹{filteredNonGstBills.reduce((s, b) => s + (b.payments?.upi || 0) + (b.payments?.card || 0), 0).toFixed(2)}
-              </div>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left min-w-[700px]">
-              <thead className="bg-amber-100/60 border-b border-amber-200 text-amber-950 font-extrabold uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th className="px-4 py-3">Estimate No</th>
-                  <th className="px-4 py-3">Date &amp; Time</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3 text-center">Items</th>
-                  <th className="px-4 py-3 text-center">Payment Mode</th>
-                  <th className="px-4 py-3 text-right">Grand Total</th>
-                  <th className="px-4 py-3 text-center">Receipt</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredNonGstBills.length === 0 ? (
-                  <tr>
-                    <td colSpan="7" className="text-center py-10 text-slate-400 font-medium">
-                      No Non-GST / Estimate bills found for the selected period
-                    </td>
-                  </tr>
-                ) : (
-                  filteredNonGstBills.map((b) => (
-                    <tr key={b._id} className="hover:bg-amber-50/40 transition">
-                      <td className="px-4 py-3 font-mono font-black text-amber-900">
-                        {b.billNo}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600 font-medium">
-                        {new Date(b.date).toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric'
-                        })} • {new Date(b.date).toLocaleTimeString('en-IN', {
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-900">
-                        {b.customer?.name || 'Walk-in Customer'}
-                        {b.customer?.phone && (
-                          <span className="block text-[10px] text-slate-400 font-mono">
-                            {b.customer.phone}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center font-bold text-slate-600">
-                        {b.items?.length || 0}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${
-                          b.payments?.credit > 0
-                            ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                            : b.payments?.upi > 0
-                            ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                            : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                        }`}>
-                          {b.payments?.credit > 0
-                            ? 'Credit'
-                            : b.payments?.upi > 0
-                            ? 'UPI'
-                            : b.payments?.card > 0
-                            ? 'Card'
-                            : 'Cash'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-black text-amber-900 text-sm">
-                        ₹{(b.grandTotal || 0).toFixed(2)}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <button
-                          onClick={() => setSelectedBill(b)}
-                          className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold rounded-lg text-[11px] border border-amber-300 transition flex items-center gap-1 mx-auto"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-amber-700" />
-                          <span>View</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* TAB 2: STOCK HISTORY REPORT */}
-      {/* ========================================================================= */}
-      {activeTab === 'STOCK' && (
-        <div className="space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Bill Side Panel */}
+      {detailBill && (
+        <div className="fixed inset-0 z-50 flex justify-end no-print">
+          <div className="fixed inset-0 bg-black/45" onClick={() => setDetailBill(null)} />
+          <div className="relative z-10 w-full md:max-w-md h-[100dvh] bg-white dark:bg-[#131C31] border-l border-[#E5E7EB] flex flex-col shadow-2xl">
+            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between">
               <div>
-                <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
-                  <Package className="w-5 h-5 text-brand-600" />
-                  Live Stock Valuation &amp; Audit
-                </h3>
-                <p className="text-xs text-slate-500 font-medium">
-                  Current stock levels, re-order alerts, cost vs selling valuation
-                </p>
+                <h2 className="text-[15px] font-semibold font-mono">{detailBill.billNo}</h2>
+                <p className="text-[12px] text-[#5B6474]">{new Date(detailBill.date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p>
               </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                {/* Stock filter pills */}
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl border border-slate-200">
-                  <button
-                    onClick={() => setStockFilter('ALL')}
-                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
-                      stockFilter === 'ALL' ? 'bg-white text-slate-900 ' : 'text-slate-600'
-                    }`}
-                  >
-                    All ({stockReport.items?.length || 0})
-                  </button>
-                  <button
-                    onClick={() => setStockFilter('LOW')}
-                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
-                      stockFilter === 'LOW' ? 'bg-amber-500 text-slate-950 font-black ' : 'text-amber-700'
-                    }`}
-                  >
-                    Low Stock ({stockSummary.lowStockCount || 0})
-                  </button>
-                  <button
-                    onClick={() => setStockFilter('OUT')}
-                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
-                      stockFilter === 'OUT' ? 'bg-red-500 text-white font-black ' : 'text-red-700'
-                    }`}
-                  >
-                    Out ({stockSummary.outOfStockCount || 0})
-                  </button>
-                </div>
-
-                <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search product..."
-                    value={stockSearch}
-                    onChange={(e) => setStockSearch(e.target.value)}
-                    className="w-full sm:w-52 pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden"
-                  />
-                </div>
+              <button type="button" onClick={() => setDetailBill(null)} className="p-1.5 text-[#5B6474]">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 text-[13px]">
+              <div className="p-3 rounded-[8px] bg-[#F7F8FA] border border-[#E5E7EB] flex justify-between">
+                <span className="font-medium">{detailBill.customer?.name || 'Walk-in'}</span>
+                <span className="font-bold tabular-nums">{formatInr(detailBill.grandTotal)}</span>
+              </div>
+              <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-[8px]">
+                {(detailBill.items || []).map((it, idx) => (
+                  <div key={idx} className="px-3 py-2 flex justify-between">
+                    <span>{it.name} ({it.qty} {it.unit})</span>
+                    <span className="font-semibold tabular-nums">{formatInr(it.amount)}</span>
+                  </div>
+                ))}
               </div>
             </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[700px]">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold uppercase text-[10px] tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3">Product Name</th>
-                    <th className="px-4 py-3">Category</th>
-                    <th className="px-4 py-3 text-center">Unit</th>
-                    <th className="px-4 py-3 text-center">Stock Level</th>
-                    <th className="px-4 py-3 text-right">Cost Price</th>
-                    <th className="px-4 py-3 text-right">Selling Price</th>
-                    <th className="px-4 py-3 text-right">Total Valuation</th>
-                    <th className="px-4 py-3 text-center">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {filteredStockItems.length === 0 ? (
-                    <tr>
-                      <td colSpan="8" className="text-center py-12 text-slate-400 font-bold">
-                        No matching stock items found
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredStockItems.map((it) => {
-                      const isOut = it.currentStock <= 0;
-                      const isLow = it.currentStock <= (it.lowStockLevel || 5);
-                      const valuation = Number(it.currentStock || 0) * Number(it.sellingPrice || 0);
-
-                      return (
-                        <tr key={it._id} className="hover:bg-slate-50/70 transition">
-                          <td className="px-4 py-3 font-bold text-slate-900">
-                            {it.name}
-                            <span className="block text-[10px] text-slate-400 font-normal">
-                              {it.code ? `Code: #${it.code}` : ''}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-slate-600 font-semibold">{it.category}</td>
-                          <td className="px-4 py-3 text-center text-slate-500 uppercase font-bold text-[10px]">{it.unit}</td>
-                          <td className="px-4 py-3 text-center font-black text-slate-900 text-sm">
-                            {it.currentStock} {it.unit}
-                          </td>
-                          <td className="px-4 py-3 text-right text-slate-500 font-semibold">
-                            ₹{(it.purchasePrice || 0).toFixed(2)}
-                          </td>
-                          <td className="px-4 py-3 text-right font-bold text-slate-900">
-                            ₹{(it.sellingPrice || 0).toFixed(2)}
-                          </td>
-                          <td className="px-4 py-3 text-right font-black text-brand-700 text-sm">
-                            ₹{valuation.toFixed(2)}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            <span className={`px-2 py-0.5 rounded-full font-black text-[10px] ${
-                              isOut
-                                ? 'bg-red-100 text-red-700'
-                                : isLow
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-emerald-100 text-emerald-800'
-                            }`}>
-                              {isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'Healthy'}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Recent Stock Movement Logs */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
-            <h4 className="font-black text-slate-900 text-sm flex items-center gap-2">
-              <Clock className="w-4 h-4 text-brand-600" />
-              Recent Inventory Audit &amp; Movement Logs
-            </h4>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[600px]">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold uppercase text-[10px]">
-                  <tr>
-                    <th className="px-4 py-2.5">Timestamp</th>
-                    <th className="px-4 py-2.5">Action</th>
-                    <th className="px-4 py-2.5">Details</th>
-                    <th className="px-4 py-2.5">Performed By</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {stockReport.recentMovements?.length === 0 ? (
-                    <tr>
-                      <td colSpan="4" className="text-center py-6 text-slate-400 font-medium">
-                        No recent movement logs recorded
-                      </td>
-                    </tr>
-                  ) : (
-                    stockReport.recentMovements?.map((log) => (
-                      <tr key={log._id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-2 text-slate-500 font-mono text-[11px]">
-                          {new Date(log.createdAt || log.timestamp).toLocaleString('en-IN')}
-                        </td>
-                        <td className="px-4 py-2 font-black text-slate-800">{log.action}</td>
-                        <td className="px-4 py-2 text-slate-600">
-                          {typeof log.details === 'string' ? log.details : JSON.stringify(log.details)}
-                        </td>
-                        <td className="px-4 py-2 text-slate-500">{log.performedBy || 'System'}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+            <div className="p-3 border-t border-[#E5E7EB]">
+              <button
+                type="button"
+                onClick={() => setReprintBill(detailBill)}
+                className="w-full h-[40px] rounded-[6px] bg-[#2454D6] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Reprint Receipt</span>
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* TAB 3: CUSTOMER HISTORY REPORT */}
-      {/* ========================================================================= */}
-      {activeTab === 'CUSTOMERS' && (
-        <div className="space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="font-black text-slate-900 text-base flex items-center gap-2">
-                  <Users className="w-5 h-5 text-brand-600" />
-                  Customer Accounts &amp; Outstanding Dues
-                </h3>
-                <p className="text-xs text-slate-500 font-medium">
-                  Credit accounts, balances due, and ledger transactions
-                </p>
-              </div>
+      {reprintBill && <ThermalReceiptModal bill={reprintBill} onClose={() => setReprintBill(null)} />}
 
-              <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search customer name or phone..."
-                  value={customerSearch}
-                  onChange={(e) => setCustomerSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden"
-                />
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[650px]">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold uppercase text-[10px] tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3">Customer Name</th>
-                    <th className="px-4 py-3">Phone</th>
-                    <th className="px-4 py-3 text-right">Credit Limit</th>
-                    <th className="px-4 py-3 text-right">Balance Due</th>
-                    <th className="px-4 py-3 text-center">Status</th>
-                    <th className="px-4 py-3 text-center">WhatsApp Reminder</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {filteredCustomers.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" className="text-center py-12 text-slate-400 font-bold">
-                        No customer accounts found
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredCustomers.map((c) => {
-                      const hasDue = Number(c.balanceDue || 0) > 0;
-                      const cleanPhone = c.phone?.replace(/[^0-9]/g, '');
-                      const reminderMsg = `Dear ${c.name}, greeting from store! Your outstanding bill balance is ₹${Number(c.balanceDue || 0).toFixed(2)}. Kindly clear at your earliest convenience. Thank you!`;
-                      const waUrl = cleanPhone 
-                        ? `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(reminderMsg)}`
-                        : null;
-
-                      return (
-                        <tr key={c._id} className="hover:bg-slate-50/70 transition">
-                          <td className="px-4 py-3 font-bold text-slate-900">
-                            {c.name}
-                          </td>
-                          <td className="px-4 py-3 text-slate-600 font-mono">
-                            {c.phone || '-'}
-                          </td>
-                          <td className="px-4 py-3 text-right text-slate-500 font-semibold">
-                            ₹{(c.creditLimit || 0).toFixed(2)}
-                          </td>
-                          <td className="px-4 py-3 text-right font-black text-sm">
-                            <span className={hasDue ? 'text-amber-700' : 'text-emerald-700'}>
-                              ₹{(c.balanceDue || 0).toFixed(2)}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            <span className={`px-2 py-0.5 rounded-full font-black text-[10px] ${
-                              hasDue ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
-                            }`}>
-                              {hasDue ? 'Pending Due' : 'All Clear'}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            {hasDue && waUrl ? (
-                              <a
-                                href={waUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-[11px] font-bold border border-emerald-200 transition"
-                              >
-                                <Share2 className="w-3.5 h-3.5 text-emerald-600" />
-                                <span>Remind</span>
-                              </a>
-                            ) : (
-                              <span className="text-slate-300">-</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Recent Customer Ledger Transactions */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3">
-            <h4 className="font-black text-slate-900 text-sm flex items-center gap-2">
-              <Clock className="w-4 h-4 text-brand-600" />
-              Recent Customer Ledger Transactions
-            </h4>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[650px]">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold uppercase text-[10px]">
-                  <tr>
-                    <th className="px-4 py-2.5">Date</th>
-                    <th className="px-4 py-2.5">Customer</th>
-                    <th className="px-4 py-2.5">Particulars</th>
-                    <th className="px-4 py-2.5 text-right">Debit (+)</th>
-                    <th className="px-4 py-2.5 text-right">Credit (-)</th>
-                    <th className="px-4 py-2.5 text-right">Running Balance</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {customerReport.recentLedger?.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" className="text-center py-6 text-slate-400 font-medium">
-                        No customer ledger entries found
-                      </td>
-                    </tr>
-                  ) : (
-                    customerReport.recentLedger?.map((entry) => (
-                      <tr key={entry._id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-2 text-slate-500 font-mono text-[11px]">
-                          {new Date(entry.date).toLocaleDateString('en-IN')}
-                        </td>
-                        <td className="px-4 py-2 font-bold text-slate-900">
-                          {entry.customerId?.name || 'Customer'}
-                        </td>
-                        <td className="px-4 py-2 text-slate-600">{entry.particulars}</td>
-                        <td className="px-4 py-2 text-right font-black text-amber-700">
-                          {entry.debit > 0 ? `₹${entry.debit.toFixed(2)}` : '-'}
-                        </td>
-                        <td className="px-4 py-2 text-right font-black text-emerald-700">
-                          {entry.credit > 0 ? `₹${entry.credit.toFixed(2)}` : '-'}
-                        </td>
-                        <td className="px-4 py-2 text-right font-black text-slate-900 font-mono">
-                          ₹{(entry.balance || 0).toFixed(2)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* TAB 4: SALES & FINANCIAL OVERVIEW */}
-      {/* ========================================================================= */}
-      {activeTab === 'OVERVIEW' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-            <h3 className="font-black text-slate-900 text-sm">Collections By Mode</h3>
-            
-            <div className="space-y-3">
-              <div>
-                <div className="flex justify-between text-xs font-bold mb-1">
-                  <span className="text-slate-600">Cash Collection</span>
-                  <span className="font-mono text-slate-900">₹{(summary.cashSales || 0).toFixed(2)}</span>
-                </div>
-                <div className="w-full bg-slate-100 rounded-full h-2">
-                  <div
-                    className="bg-emerald-500 h-2 rounded-full transition-all"
-                    style={{ width: `${summary.totalSales ? ((summary.cashSales || 0) / summary.totalSales) * 100 : 0}%` }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs font-bold mb-1">
-                  <span className="text-slate-600">UPI / QR Code</span>
-                  <span className="font-mono text-slate-900">₹{(summary.upiSales || 0).toFixed(2)}</span>
-                </div>
-                <div className="w-full bg-slate-100 rounded-full h-2">
-                  <div
-                    className="bg-blue-500 h-2 rounded-full transition-all"
-                    style={{ width: `${summary.totalSales ? ((summary.upiSales || 0) / summary.totalSales) * 100 : 0}%` }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs font-bold mb-1">
-                  <span className="text-slate-600">Card Payment</span>
-                  <span className="font-mono text-slate-900">₹{(summary.cardSales || 0).toFixed(2)}</span>
-                </div>
-                <div className="w-full bg-slate-100 rounded-full h-2">
-                  <div
-                    className="bg-purple-500 h-2 rounded-full transition-all"
-                    style={{ width: `${summary.totalSales ? ((summary.cardSales || 0) / summary.totalSales) * 100 : 0}%` }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs font-bold mb-1">
-                  <span className="text-slate-600">Credit / Udhar</span>
-                  <span className="font-mono text-slate-900">₹{(summary.creditSales || 0).toFixed(2)}</span>
-                </div>
-                <div className="w-full bg-slate-100 rounded-full h-2">
-                  <div
-                    className="bg-amber-500 h-2 rounded-full transition-all"
-                    style={{ width: `${summary.totalSales ? ((summary.creditSales || 0) / summary.totalSales) * 100 : 0}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-            <h3 className="font-black text-slate-900 text-sm">Financial Summary</h3>
-            <div className="space-y-3 divide-y divide-slate-100">
-              <div className="flex justify-between items-center pt-2">
-                <span className="text-xs text-slate-500 font-bold">Estimated Profit</span>
-                <span className="text-sm font-black text-emerald-700 font-mono">₹{(summary.estimatedProfit || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between items-center pt-2">
-                <span className="text-xs text-slate-500 font-bold">Total Shop Expenses</span>
-                <span className="text-sm font-black text-rose-600 font-mono">₹{(summary.totalExpenses || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between items-center pt-2">
-                <span className="text-xs text-slate-500 font-bold">Total Discounts Given</span>
-                <span className="text-sm font-black text-amber-600 font-mono">₹{(summary.totalDiscounts || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between items-center pt-2">
-                <span className="text-xs text-slate-500 font-bold">Total Tax Collected</span>
-                <span className="text-sm font-black text-blue-600 font-mono">₹{(summary.totalTax || 0).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between items-center pt-2">
-                <span className="text-xs text-slate-500 font-bold">Average Bill Value</span>
-                <span className="text-sm font-black text-slate-900 font-mono">
-                  ₹{summary.totalBills ? ((summary.totalSales || 0) / summary.totalBills).toFixed(2) : '0.00'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Top Selling Products */}
-          <div className="md:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-slate-100">
-              <h3 className="font-black text-slate-900 text-sm">Top Selling Products in Selected Period</h3>
-            </div>
-            {summaryData.topItems && summaryData.topItems.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 font-extrabold uppercase text-[10px]">
-                    <tr>
-                      <th className="py-2.5 px-4">#</th>
-                      <th className="py-2.5 px-4">Item Name</th>
-                      <th className="py-2.5 px-4 text-center">Quantity Sold</th>
-                      <th className="py-2.5 px-4 text-right">Revenue (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-medium">
-                    {summaryData.topItems.map((item, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-4 text-slate-400 font-bold">{idx + 1}</td>
-                        <td className="py-2.5 px-4 font-bold text-slate-900">{item.name}</td>
-                        <td className="py-2.5 px-4 text-center font-mono text-slate-700">{item.quantity} {item.unit}</td>
-                        <td className="py-2.5 px-4 text-right font-black text-brand-700">₹{item.totalAmount.toFixed(2)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-center py-8 text-slate-400 text-xs font-bold">No product sales in this period</div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* TAB 5: GST TAX BREAKDOWN */}
-      {/* ========================================================================= */}
-      {activeTab === 'GST' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-4 border-b border-slate-100">
-            <h3 className="font-black text-slate-900 text-base">GST Tax Slab Summary (For CA / Filing)</h3>
-            <p className="text-xs text-slate-500 font-medium">Slab-wise breakdown of taxable values and tax collected</p>
-          </div>
-          {summaryData.taxBreakdown && summaryData.taxBreakdown.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs min-w-[600px]">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold uppercase text-[10px]">
-                  <tr>
-                    <th className="py-3 px-4">Slab (%)</th>
-                    <th className="py-3 px-4 text-right">Taxable Value (₹)</th>
-                    <th className="py-3 px-4 text-right">CGST (₹)</th>
-                    <th className="py-3 px-4 text-right">SGST (₹)</th>
-                    <th className="py-3 px-4 text-right">Total Tax (₹)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {summaryData.taxBreakdown.map((row, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50">
-                      <td className="py-3 px-4 font-bold text-slate-900">{row.slab}</td>
-                      <td className="py-3 px-4 text-right font-mono text-slate-700">₹{(row.taxable || 0).toFixed(2)}</td>
-                      <td className="py-3 px-4 text-right font-mono text-slate-500">₹{(row.cgst || 0).toFixed(2)}</td>
-                      <td className="py-3 px-4 text-right font-mono text-slate-500">₹{(row.sgst || 0).toFixed(2)}</td>
-                      <td className="py-3 px-4 text-right font-mono font-black text-brand-700">₹{(row.total || 0).toFixed(2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="text-center py-12 text-slate-400 text-xs font-bold">No GST transactions recorded for this period</div>
-          )}
-        </div>
-      )}
-
-      {/* Secret Password Modal for Unlocking Non-GST Bills */}
+      {/* Secret Non-GST Password Modal */}
       {showWithoutGstPrompt && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-150">
-            <button
-              onClick={() => {
-                setShowWithoutGstPrompt(false);
-                setWithoutGstPasswordInput('');
-                setWithoutGstError('');
-              }}
-              className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700">
-                <Shield className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-black text-slate-900">Unlock Non-GST Reports</h3>
-                <p className="text-xs text-slate-500 font-medium">Enter secret password to view estimate records</p>
-              </div>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
+          <form onSubmit={handleVerifyWithoutGstPassword} className="bg-white dark:bg-[#131C31] rounded-[8px] max-w-sm w-full p-5 border border-[#E5E7EB] space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[15px] font-semibold flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[#2454D6]" />
+                <span>Unlock Non-GST Report</span>
+              </h3>
+              <button type="button" onClick={() => setShowWithoutGstPrompt(false)}><X className="w-4 h-4 text-[#5B6474]" /></button>
             </div>
-
-            <form onSubmit={handleVerifyWithoutGstPassword} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Secret Access Password
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    autoFocus
-                    value={withoutGstPasswordInput}
-                    onChange={(e) => setWithoutGstPasswordInput(e.target.value)}
-                    placeholder="Enter password..."
-                    className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-hidden focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
-                  />
-                </div>
-                {withoutGstError && (
-                  <p className="text-xs text-rose-600 font-bold mt-1.5">{withoutGstError}</p>
-                )}
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowWithoutGstPrompt(false);
-                    setWithoutGstPasswordInput('');
-                    setWithoutGstError('');
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={verifyingPassword}
-                  className="px-4 py-2 rounded-xl text-xs font-black bg-amber-500 hover:bg-amber-600 text-slate-950 transition flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-                >
-                  <Unlock className="w-3.5 h-3.5" />
-                  <span>{verifyingPassword ? 'Verifying...' : 'Unlock Non-GST'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
+            <input
+              type="password"
+              value={withoutGstPasswordInput}
+              onChange={(e) => setWithoutGstPasswordInput(e.target.value)}
+              placeholder="Enter secret password"
+              className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]"
+              autoFocus
+            />
+            {withoutGstError && <p className="text-[12px] text-[#C42B2B]">{withoutGstError}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setShowWithoutGstPrompt(false)} className="h-[36px] px-3 rounded-[6px] border border-[#E5E7EB] text-[13px]">Cancel</button>
+              <button type="submit" disabled={verifyingPassword} className="h-[36px] px-4 rounded-[6px] bg-[#2454D6] text-white text-[13px] font-semibold">
+                {verifyingPassword ? 'Verifying...' : 'Unlock'}
+              </button>
+            </div>
+          </form>
         </div>
-      )}
-
-      {/* Thermal Receipt Modal for View / Print */}
-      {selectedBill && (
-        <ThermalReceiptModal
-          bill={selectedBill}
-          onClose={() => setSelectedBill(null)}
-        />
       )}
     </div>
   );

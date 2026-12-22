@@ -38,11 +38,15 @@ function ProtectedLayout() {
   const isDayClose = location.pathname === '/day-close';
   const isCustomers = location.pathname === '/customers';
   const isRetailers = location.pathname === '/retailers';
+  const isPurchases = location.pathname === '/purchases' || location.pathname === '/purchases/new';
+  const isReports = location.pathname === '/reports';
+  const isExpenses = location.pathname === '/expenses';
+  const isSettings = location.pathname === '/settings';
   const isProducts = location.pathname === '/items';
   const isCategories = location.pathname === '/categories';
   const isStock = location.pathname === '/stock';
-  const isFullHeightWorkspace = isStock || isBilling || isBills || isCustomers || isRetailers;
-  const useDashShell = isDashboard || isProducts || isCategories || isStock || isBilling || isBills || isDayClose || isCustomers || isRetailers;
+  const isFullHeightWorkspace = isStock || isBilling || isBills || isCustomers || isRetailers || isPurchases || isReports || isExpenses;
+  const useDashShell = isDashboard || isProducts || isCategories || isStock || isBilling || isBills || isDayClose || isCustomers || isRetailers || isPurchases || isReports || isExpenses || isSettings;
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;

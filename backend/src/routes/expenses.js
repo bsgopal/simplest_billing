@@ -6,16 +6,19 @@ const router = express.Router();
 
 router.get('/', protect, async (req, res) => {
   try {
-    const { date } = req.query;
+    const { date, startDate, endDate } = req.query;
     const models = getTenantDb(req.customerCode);
 
     const query = {};
-    if (date) {
-      const d = new Date(date);
-      d.setHours(0, 0, 0, 0);
-      const e = new Date(date);
-      e.setHours(23, 59, 59, 999);
-      query.date = { $gte: d, $lte: e };
+    if (startDate || endDate) {
+      query.date = {};
+      if (startDate) query.date.$gte = new Date(`${startDate}T00:00:00.000+05:30`);
+      if (endDate) query.date.$lte = new Date(`${endDate}T23:59:59.999+05:30`);
+    } else if (date) {
+      query.date = {
+        $gte: new Date(`${date}T00:00:00.000+05:30`),
+        $lte: new Date(`${date}T23:59:59.999+05:30`)
+      };
     }
 
     const expenses = await models.Expense.find(query).sort({ date: -1 });

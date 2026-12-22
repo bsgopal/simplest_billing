@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, MotionConfig } from 'motion/react';
+import { useLanguage } from '../context/LanguageContext';
 import {
   LayoutDashboard,
   Receipt,
@@ -31,6 +32,8 @@ export default function Sidebar({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { currentLang } = useLanguage();
+  const isIndianLang = currentLang && currentLang !== 'en';
 
   const menuGroups = [
     {
@@ -90,16 +93,25 @@ export default function Sidebar({
     }
   ];
 
-  const [openGroups, setOpenGroups] = useState({
-    inventory: true,
-    billing: true
+  const [openGroups, setOpenGroups] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('simple_billing_sidebar_groups') || 'null');
+      if (saved && typeof saved === 'object') return saved;
+    } catch {}
+    return { inventory: true, billing: true, parties: true, reports: true };
   });
 
   // Auto-expand group containing active route and keep active item visible
   useEffect(() => {
     menuGroups.forEach((group) => {
       if (group.children && group.children.some((c) => location.pathname === c.path || (c.path === '/retailer-ledger' && location.pathname.startsWith('/retailer-ledger')))) {
-        setOpenGroups((prev) => ({ ...prev, [group.id]: true }));
+        setOpenGroups((prev) => {
+          const next = { ...prev, [group.id]: true };
+          try {
+            localStorage.setItem('simple_billing_sidebar_groups', JSON.stringify(next));
+          } catch {}
+          return next;
+        });
       }
     });
     const timer = setTimeout(() => {
@@ -130,13 +142,18 @@ export default function Sidebar({
   const toggleGroup = (groupId) => {
     if (collapsed && onToggleCollapse) {
       onToggleCollapse();
-      setOpenGroups((prev) => ({ ...prev, [groupId]: true }));
+      setOpenGroups((prev) => {
+        const next = { ...prev, [groupId]: true };
+        try { localStorage.setItem('simple_billing_sidebar_groups', JSON.stringify(next)); } catch {}
+        return next;
+      });
       return;
     }
-    setOpenGroups((prev) => ({
-      ...prev,
-      [groupId]: !prev[groupId]
-    }));
+    setOpenGroups((prev) => {
+      const next = { ...prev, [groupId]: !prev[groupId] };
+      try { localStorage.setItem('simple_billing_sidebar_groups', JSON.stringify(next)); } catch {}
+      return next;
+    });
   };
 
   const handleNavigate = (path) => {
@@ -183,10 +200,10 @@ export default function Sidebar({
                   aria-label={group.label}
                   className={`dash-btn-flat relative w-full flex items-center ${
                     isCollapsedMode ? 'justify-center px-0' : 'px-3 gap-2.5'
-                  } min-h-[44px] md:min-h-[38px] rounded-[6px] text-[13px] transition-colors active:scale-[0.98] ${
+                  } min-h-[44px] md:min-h-[38px] rounded-[6px] text-[14px] transition-colors active:scale-[0.98] ${
                     active
-                      ? 'text-[#2454D6] dark:text-[#93C5FD] font-semibold'
-                      : 'text-[#18202F] dark:text-white/80 hover:bg-[#F3F4F6] dark:hover:bg-white/10 font-medium'
+                      ? 'text-[#2454D6] dark:text-[#93C5FD] font-semibold border-l-[3px] border-[#2454D6]'
+                      : 'text-[#1E293B] dark:text-white/80 hover:bg-[#F3F4F6] dark:hover:bg-white/10 font-medium border-l-[3px] border-transparent'
                   }`}
                 >
                   {active && (
@@ -243,20 +260,22 @@ export default function Sidebar({
             }
 
             return (
-              <div key={group.id} className="pt-2">
+              <div key={group.id} className="pt-2 mt-1 border-t border-[#E5E7EB] dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
-                  className={`dash-btn-flat w-full flex items-center justify-between px-3 py-1.5 text-[12px] font-medium rounded-[6px] transition-colors ${
-                    hasActiveChild ? 'text-[#18202F] dark:text-white' : 'text-[#5B6474] dark:text-white/65 hover:text-[#18202F] dark:hover:text-white'
+                  className={`dash-btn-flat w-full flex items-center justify-between px-3 py-1.5 font-bold rounded-[6px] transition-colors ${
+                    isIndianLang ? 'text-[13px]' : 'text-[12px] uppercase tracking-wide'
+                  } ${
+                    hasActiveChild ? 'text-[#2454D6] dark:text-[#93C5FD]' : 'text-[#475569] dark:text-white/70 hover:text-[#1E293B]'
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    <GroupIcon className="w-3.5 h-3.5 shrink-0 text-[#5B6474] dark:text-white/60" strokeWidth={1.75} />
+                    <GroupIcon className={`w-3.5 h-3.5 shrink-0 ${hasActiveChild ? 'text-[#2454D6]' : 'text-[#475569]'}`} strokeWidth={1.75} />
                     <span className="truncate whitespace-nowrap">{group.label}</span>
                   </span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 shrink-0 text-[#5B6474] dark:text-white/50 transition-transform duration-200 ${
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
                       isOpen ? 'rotate-0' : '-rotate-90'
                     }`}
                   />
@@ -269,7 +288,7 @@ export default function Sidebar({
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <div className="mt-0.5 space-y-0.5 pl-1">
+                    <div className="mt-0.5 space-y-0.5 pl-3">
                       {group.children.map((child) => {
                         const ChildIcon = child.icon;
                         const active = isPathActive(child.path);
@@ -279,10 +298,10 @@ export default function Sidebar({
                             type="button"
                             data-active={active}
                             onClick={() => handleNavigate(child.path)}
-                            className={`dash-btn-flat relative w-full flex items-center justify-between px-2.5 min-h-[44px] md:min-h-[36px] rounded-[6px] text-[13px] transition-colors active:scale-[0.98] ${
+                            className={`dash-btn-flat relative w-full flex items-center justify-between px-2.5 min-h-[44px] md:min-h-[36px] rounded-[6px] text-[14px] transition-colors active:scale-[0.98] ${
                               active
-                                ? 'text-[#2454D6] dark:text-[#93C5FD] font-semibold'
-                                : 'text-[#18202F] dark:text-white/80 hover:bg-[#F3F4F6] dark:hover:bg-white/10 font-normal'
+                                ? 'text-[#2454D6] dark:text-[#93C5FD] font-semibold border-l-[3px] border-[#2454D6]'
+                                : 'text-[#1E293B] dark:text-white/80 hover:bg-[#F3F4F6] dark:hover:bg-white/10 font-normal border-l-[3px] border-transparent'
                             }`}
                           >
                             {active && (

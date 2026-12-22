@@ -27,7 +27,15 @@ export const uiTranslations = {
     withPayable: 'With payable',
     noMatchingRecords: 'No matching records',
     filters: 'Filters',
-    apply: 'Apply'
+    apply: 'Apply',
+    notifications: 'Notifications',
+    markAllAsRead: 'Mark all as read',
+    unread: 'Unread',
+    today: 'Today',
+    yesterday: 'Yesterday',
+    earlier: 'Earlier',
+    noNotifications: 'No notifications',
+    retry: 'Retry'
   },
   ta: {
     customers: 'வாடிக்கையாளர்கள்',
@@ -43,7 +51,15 @@ export const uiTranslations = {
     withPayable: 'செலுத்த வேண்டியவை',
     noMatchingRecords: 'பொருந்தும் பதிவுகள் இல்லை',
     filters: 'வடிகட்டிகள்',
-    apply: 'பயன்படுத்து'
+    apply: 'பயன்படுத்து',
+    notifications: 'அறிவிப்புகள்',
+    markAllAsRead: 'அனைத்தையும் படித்ததாகக் குறி',
+    unread: 'படிக்காதவை',
+    today: 'இன்று',
+    yesterday: 'நேற்று',
+    earlier: 'முன்பு',
+    noNotifications: 'அறிவிப்புகள் இல்லை',
+    retry: 'மீண்டும் முயற்சி'
   },
   hi: {
     customers: 'ग्राहक',
@@ -59,7 +75,15 @@ export const uiTranslations = {
     withPayable: 'देय राशि वाले',
     noMatchingRecords: 'कोई मिलान रिकॉर्ड नहीं',
     filters: 'फ़िल्टर',
-    apply: 'लागू करें'
+    apply: 'लागू करें',
+    notifications: 'सूचनाएं',
+    markAllAsRead: 'सभी को पढ़ा हुआ चिह्नित करें',
+    unread: 'अपठित',
+    today: 'आज',
+    yesterday: 'कल',
+    earlier: 'पहले',
+    noNotifications: 'कोई सूचना नहीं',
+    retry: 'पुनः प्रयास करें'
   },
   te: {
     customers: 'కస్టమర్లు',
@@ -75,7 +99,15 @@ export const uiTranslations = {
     withPayable: 'చెల్లించాల్సినవి',
     noMatchingRecords: 'సరిపోలే రికార్డులు లేవు',
     filters: 'ఫిల్టర్లు',
-    apply: 'వర్తించు'
+    apply: 'వర్తించు',
+    notifications: 'నోటిఫికేషన్లు',
+    markAllAsRead: 'అన్నీ చదివినట్లు గుర్తించు',
+    unread: 'చదవనివి',
+    today: 'ఈరోజు',
+    yesterday: 'నిన్న',
+    earlier: 'ముందు',
+    noNotifications: 'నోటిఫికేషన్లు లేవు',
+    retry: 'మళ్ళీ ప్రయత్నించండి'
   },
   kn: {
     customers: 'ಗ್ರಾಹಕರು',
@@ -91,7 +123,15 @@ export const uiTranslations = {
     withPayable: 'ಪಾವತಿಸಬೇಕಾದವು',
     noMatchingRecords: 'ಹೊಂದಾಣಿಕೆಯ ದಾಖಲೆಗಳಿಲ್ಲ',
     filters: 'ಫಿಲ್ಟರ್‌ಗಳು',
-    apply: 'ಅನ್ವಯಿಸು'
+    apply: 'ಅನ್ವಯಿಸು',
+    notifications: 'ಅಧಿಸೂಚನೆಗಳು',
+    markAllAsRead: 'ಎಲ್ಲವನ್ನೂ ಓದಿದಂತೆ ಗುರುತಿಸಿ',
+    unread: 'ಓದದಿರುವುದು',
+    today: 'ಇಂದು',
+    yesterday: 'ನಿನ್ನೆ',
+    earlier: 'ಹಿಂದಿನದು',
+    noNotifications: 'ಅಧಿಸೂಚನೆಗಳಿಲ್ಲ',
+    retry: 'ಮರುಪ್ರಯತ್ನಿಸಿ'
   },
   ml: {
     customers: 'ഉപഭോക്താക്കൾ',
@@ -107,7 +147,15 @@ export const uiTranslations = {
     withPayable: 'നൽകാനുള്ളത്',
     noMatchingRecords: 'പൊരുത്തപ്പെടുന്ന രേഖകളില്ല',
     filters: 'ഫിൽട്ടറുകൾ',
-    apply: 'പ്രയോഗിക്കുക'
+    apply: 'പ്രയോഗിക്കുക',
+    notifications: 'അറിയിപ്പുകൾ',
+    markAllAsRead: 'എല്ലാം വായിച്ചതായി അടയാളപ്പെടുത്തുക',
+    unread: 'വായിക്കാത്തവ',
+    today: 'ഇന്ന്',
+    yesterday: 'ഇന്നലെ',
+    earlier: 'മുമ്പ്',
+    noNotifications: 'അറിയിപ്പുകളൊന്നുമില്ല',
+    retry: 'വീണ്ടും ശ്രമിക്കുക'
   }
 };
 

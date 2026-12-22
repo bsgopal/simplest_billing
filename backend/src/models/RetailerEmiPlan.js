@@ -33,7 +33,7 @@ const retailerEmiPlanSchema = new mongoose.Schema({
   installmentCount: { type: Number, required: true, min: 1 },
   frequency: {
     type: String,
-    enum: ['weekly', 'biweekly', 'monthly'],
+    enum: ['daily', 'weekly', 'biweekly', 'monthly'],
     default: 'monthly'
   },
   installmentAmount: { type: Number, required: true },
@@ -44,7 +44,7 @@ const retailerEmiPlanSchema = new mongoose.Schema({
   paidInstallments: { type: Number, default: 0 },
   status: {
     type: String,
-    enum: ['Active', 'Partial', 'Due Soon', 'Overdue', 'Completed'],
+    enum: ['Active', 'Partial', 'Due Soon', 'Overdue', 'Completed', 'Cancelled'],
     default: 'Active',
     index: true
   },

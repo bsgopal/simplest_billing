@@ -868,41 +868,56 @@ export default function Retailers() {
                 </div>
               )}
 
-              {/* Business Section */}
-              <div className="space-y-3">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#5B6474]">Business</div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[12px] font-semibold mb-1">Shop Name *</label>
-                    <input
-                      type="text"
-                      value={form.businessName}
-                      onChange={(e) => {
-                        setForm({ ...form, businessName: e.target.value });
-                        setFieldErrors((p) => ({ ...p, businessName: '' }));
-                      }}
-                      placeholder="e.g. Sri Murugan Traders"
-                      className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
-                      autoFocus
-                    />
-                    {fieldErrors.businessName && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.businessName}</p>}
-                  </div>
-                  <div>
-                    <label className="block text-[12px] font-semibold mb-1">Owner Name *</label>
-                    <input
-                      type="text"
-                      value={form.name}
-                      onChange={(e) => {
-                        setForm({ ...form, name: e.target.value });
-                        setFieldErrors((p) => ({ ...p, name: '' }));
-                      }}
-                      placeholder="e.g. Karthik"
-                      className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
-                    />
-                    {fieldErrors.name && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.name}</p>}
-                  </div>
+              {/* Row 1: Shop & Owner Name */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1">Shop Name *</label>
+                  <input
+                    type="text"
+                    value={form.businessName}
+                    onChange={(e) => {
+                      setForm({ ...form, businessName: e.target.value });
+                      setFieldErrors((p) => ({ ...p, businessName: '' }));
+                    }}
+                    placeholder="e.g. Sri Murugan Traders"
+                    className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
+                    autoFocus
+                  />
+                  {fieldErrors.businessName && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.businessName}</p>}
                 </div>
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1">Owner Name *</label>
+                  <input
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => {
+                      setForm({ ...form, name: e.target.value });
+                      setFieldErrors((p) => ({ ...p, name: '' }));
+                    }}
+                    placeholder="e.g. Karthik"
+                    className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
+                  />
+                  {fieldErrors.name && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.name}</p>}
+                </div>
+              </div>
 
+              {/* Row 2: Mobile & GSTIN */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1">Mobile (Optional, 10 digits)</label>
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    value={form.phone}
+                    onChange={(e) => {
+                      setForm({ ...form, phone: e.target.value });
+                      setFieldErrors((p) => ({ ...p, phone: '' }));
+                    }}
+                    placeholder="10-digit mobile"
+                    className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] tabular-nums"
+                  />
+                  {fieldErrors.phone && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.phone}</p>}
+                </div>
                 <div>
                   <label className="block text-[12px] font-semibold mb-1">GSTIN (Optional, 15 characters)</label>
                   <input
@@ -917,39 +932,24 @@ export default function Retailers() {
                     className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] font-mono uppercase"
                   />
                   {fieldErrors.gstin && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.gstin}</p>}
+                  {editingRetailer?.gstin && !GSTIN_REGEX.test(editingRetailer.gstin.trim().toUpperCase()) && !fieldErrors.gstin && (
+                    <p className="text-[11px] text-[#B45309] mt-1">
+                      Existing GSTIN does not match standard 15-character format.
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Contact Section */}
-              <div className="space-y-3 pt-2 border-t border-[#E5E7EB] dark:border-[#25324D]">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#5B6474]">Contact</div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[12px] font-semibold mb-1">Mobile (Optional, 10 digits)</label>
-                    <input
-                      type="tel"
-                      maxLength={10}
-                      value={form.phone}
-                      onChange={(e) => {
-                        setForm({ ...form, phone: e.target.value });
-                        setFieldErrors((p) => ({ ...p, phone: '' }));
-                      }}
-                      placeholder="10-digit mobile"
-                      className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] tabular-nums"
-                    />
-                    {fieldErrors.phone && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.phone}</p>}
-                  </div>
-                  <div>
-                    <label className="block text-[12px] font-semibold mb-1">Address</label>
-                    <input
-                      type="text"
-                      value={form.address}
-                      onChange={(e) => setForm({ ...form, address: e.target.value })}
-                      placeholder="Full shop address"
-                      className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
-                    />
-                  </div>
-                </div>
+              {/* Address */}
+              <div>
+                <label className="block text-[12px] font-semibold mb-1">Address</label>
+                <input
+                  type="text"
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  placeholder="Full shop address"
+                  className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
+                />
               </div>
 
               {/* Notes */}

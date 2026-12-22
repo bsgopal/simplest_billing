@@ -54,12 +54,21 @@ router.get('/current', protect, async (req, res) => {
       creditSales += (b.payments?.credit || 0);
     }
 
-    const custPayments = await models.CustomerLedger.find({
-      date: { $gte: start, $lte: end },
-      type: 'Payment',
-      mode: 'Cash'
-    });
-    const creditCashReceived = custPayments.reduce((s, p) => s + (p.credit || 0), 0);
+    const [custPayments, retailerPayments] = await Promise.all([
+      models.CustomerLedger.find({
+        date: { $gte: start, $lte: end },
+        type: 'Payment',
+        mode: 'Cash'
+      }),
+      models.RetailerLedger.find({
+        date: { $gte: start, $lte: end },
+        type: { $in: ['EMI Payment', 'Payment'] },
+        mode: 'Cash'
+      })
+    ]);
+    const creditCashReceived =
+      custPayments.reduce((s, p) => s + (p.credit || 0), 0) +
+      retailerPayments.reduce((s, p) => s + (p.credit || 0), 0);
 
     const expenses = await models.Expense.find({
       date: { $gte: start, $lte: end },
@@ -144,12 +153,21 @@ router.post('/', protect, authorize('owner'), async (req, res) => {
       creditSales += (b.payments?.credit || 0);
     }
 
-    const custPayments = await models.CustomerLedger.find({
-      date: { $gte: start, $lte: end },
-      type: 'Payment',
-      mode: 'Cash'
-    });
-    const creditCashReceived = custPayments.reduce((s, p) => s + (p.credit || 0), 0);
+    const [custPayments, retailerPayments] = await Promise.all([
+      models.CustomerLedger.find({
+        date: { $gte: start, $lte: end },
+        type: 'Payment',
+        mode: 'Cash'
+      }),
+      models.RetailerLedger.find({
+        date: { $gte: start, $lte: end },
+        type: { $in: ['EMI Payment', 'Payment'] },
+        mode: 'Cash'
+      })
+    ]);
+    const creditCashReceived =
+      custPayments.reduce((s, p) => s + (p.credit || 0), 0) +
+      retailerPayments.reduce((s, p) => s + (p.credit || 0), 0);
 
     const expenses = await models.Expense.find({
       date: { $gte: start, $lte: end },

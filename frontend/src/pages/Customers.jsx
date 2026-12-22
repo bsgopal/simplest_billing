@@ -59,6 +59,7 @@ export default function Customers() {
   // Add/Edit customer modal
   const [customerModal, setCustomerModal] = useState(false);
   const [editingCust, setEditingCust] = useState(null);
+  const [initialCustFormJson, setInitialCustFormJson] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
@@ -123,19 +124,27 @@ export default function Customers() {
     }
   }, [toast]);
 
+  const handleCloseCustomerModal = useCallback(() => {
+    if (!customerModal) return;
+    if (JSON.stringify(formData) !== initialCustFormJson) {
+      if (!window.confirm('Discard unsaved customer changes?')) return;
+    }
+    setCustomerModal(false);
+  }, [customerModal, formData, initialCustFormJson]);
+
   // Esc closes modals / side panel
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (payModalCustomer) setPayModalCustomer(null);
-        else if (customerModal) setCustomerModal(false);
+        else if (customerModal) handleCloseCustomerModal();
         else if (ledgerCustomer) setLedgerCustomer(null);
         else if (exportMenuOpen) setExportMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [payModalCustomer, customerModal, ledgerCustomer, exportMenuOpen]);
+  }, [payModalCustomer, customerModal, handleCloseCustomerModal, ledgerCustomer, exportMenuOpen]);
 
   // Summary across ALL customers
   const summary = useMemo(() => {
@@ -208,22 +217,26 @@ export default function Customers() {
   }, [customerModal, formData.name, formData.phone, allCustomers, editingCust]);
 
   const openAddModal = () => {
+    const next = { name: '', phone: '', address: '', creditLimit: '', openingBalance: '' };
     setEditingCust(null);
-    setFormData({ name: '', phone: '', address: '', creditLimit: '', openingBalance: '' });
+    setFormData(next);
+    setInitialCustFormJson(JSON.stringify(next));
     setFormErrors({});
     setCustomerModal(true);
   };
 
   const openEditModal = (cust) => {
     if (isWalkInCustomer(cust)) return;
-    setEditingCust(cust);
-    setFormData({
+    const next = {
       name: cust.name || '',
       phone: cust.phone || '',
       address: cust.address || '',
       creditLimit: cust.creditLimit || '',
       openingBalance: cust.openingBalance || ''
-    });
+    };
+    setEditingCust(cust);
+    setFormData(next);
+    setInitialCustFormJson(JSON.stringify(next));
     setFormErrors({});
     setCustomerModal(true);
   };
@@ -1099,7 +1112,7 @@ export default function Customers() {
           <form onSubmit={handleSaveCustomer} noValidate className="bg-white dark:bg-[#131C31] rounded-[8px] max-w-md w-full p-5 shadow-2xl border border-[#E5E7EB] dark:border-[#25324D] space-y-3">
             <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
               <h3 className="text-[15px] font-semibold">{editingCust ? 'Edit customer' : 'Add customer'}</h3>
-              <button type="button" onClick={() => setCustomerModal(false)} className="text-[#5B6474]">
+              <button type="button" onClick={handleCloseCustomerModal} className="text-[#5B6474]">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1152,6 +1165,7 @@ export default function Customers() {
                   onChange={(e) => setFormData({ ...formData, creditLimit: e.target.value })}
                   className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] tabular-nums"
                 />
+                <p className="text-[11px] text-[#5B6474] mt-0.5">0 means no credit limit</p>
               </div>
               {!editingCust && (
                 <div>
@@ -1181,7 +1195,7 @@ export default function Customers() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setCustomerModal(false)}
+                onClick={handleCloseCustomerModal}
                 className="h-[38px] px-4 rounded-[6px] border border-[#E5E7EB] text-[13px] font-medium"
               >
                 Cancel

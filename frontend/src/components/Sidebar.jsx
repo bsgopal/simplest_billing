@@ -95,13 +95,18 @@ export default function Sidebar({
     billing: true
   });
 
-  // Auto-expand group containing active route
+  // Auto-expand group containing active route and keep active item visible
   useEffect(() => {
     menuGroups.forEach((group) => {
       if (group.children && group.children.some((c) => location.pathname === c.path || (c.path === '/retailer-ledger' && location.pathname.startsWith('/retailer-ledger')))) {
         setOpenGroups((prev) => ({ ...prev, [group.id]: true }));
       }
     });
+    const timer = setTimeout(() => {
+      const activeEl = document.querySelector('aside.dash-sidebar button[data-active="true"]');
+      activeEl?.scrollIntoView({ block: 'nearest' });
+    }, 60);
+    return () => clearTimeout(timer);
   }, [location.pathname]);
 
   // Close mobile drawer on Escape & lock background scroll while open
@@ -172,6 +177,7 @@ export default function Sidebar({
                 <button
                   key={group.path}
                   type="button"
+                  data-active={active}
                   onClick={() => handleNavigate(group.path)}
                   title={isCollapsedMode ? group.label : undefined}
                   aria-label={group.label}
@@ -271,6 +277,7 @@ export default function Sidebar({
                           <button
                             key={child.path}
                             type="button"
+                            data-active={active}
                             onClick={() => handleNavigate(child.path)}
                             className={`dash-btn-flat relative w-full flex items-center justify-between px-2.5 min-h-[44px] md:min-h-[36px] rounded-[6px] text-[13px] transition-colors active:scale-[0.98] ${
                               active

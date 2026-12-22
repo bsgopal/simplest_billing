@@ -41,7 +41,9 @@ import {
   HelpCircle,
   RefreshCw,
   ShoppingCart,
-  ArrowLeft
+  ArrowLeft,
+  LayoutGrid,
+  List
 } from 'lucide-react';
 import CameraBarcodeScanner from '../components/CameraBarcodeScanner';
 import BarcodeCheatSheetModal from '../components/BarcodeCheatSheetModal';
@@ -79,6 +81,10 @@ export default function NewBill() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [catalogView, setCatalogView] = useState(() => {
+    const saved = localStorage.getItem('simple_billing_catalog_view');
+    return saved === 'grid' ? 'grid' : 'table';
+  });
   const [showShortcutsPopover, setShowShortcutsPopover] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [allItems, setAllItems] = useState([]);
@@ -688,6 +694,42 @@ export default function NewBill() {
                   <span className="hidden sm:inline">Rates</span>
                 </button>
 
+                {/* Table / Grid View Toggle */}
+                <div className="inline-flex bg-[#F7F8FA] dark:bg-[#0F1626] p-0.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatalogView('table');
+                      localStorage.setItem('simple_billing_catalog_view', 'table');
+                    }}
+                    title="Table view"
+                    aria-label="Table view"
+                    className={`h-[34px] px-2 rounded-[4px] inline-flex items-center justify-center transition ${
+                      catalogView === 'table'
+                        ? 'bg-[#EEF3FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD]'
+                        : 'text-[#5B6474] hover:text-[#18202F]'
+                    }`}
+                  >
+                    <List className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatalogView('grid');
+                      localStorage.setItem('simple_billing_catalog_view', 'grid');
+                    }}
+                    title="Grid view"
+                    aria-label="Grid view"
+                    className={`h-[34px] px-2 rounded-[4px] inline-flex items-center justify-center transition ${
+                      catalogView === 'grid'
+                        ? 'bg-[#EEF3FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD]'
+                        : 'text-[#5B6474] hover:text-[#18202F]'
+                    }`}
+                  >
+                    <LayoutGrid className="w-4 h-4" />
+                  </button>
+                </div>
+
                 {/* Keyboard Shortcuts Help Popover */}
                 <button
                   type="button"
@@ -858,6 +900,60 @@ export default function NewBill() {
                   Clear filters
                 </button>
               </div>
+            ) : catalogView === 'table' ? (
+              <div className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] overflow-hidden">
+                <table className="w-full text-[13px] text-left border-collapse">
+                  <thead className="sticky top-0 z-10 bg-[#F7F8FA] dark:bg-[#0F1626] border-b border-[#E5E7EB] dark:border-[#25324D] text-[11px] font-semibold uppercase tracking-wide text-[#5B6474] dark:text-[#94A3B8]">
+                    <tr>
+                      <th className="px-3 py-2">Name</th>
+                      <th className="px-3 py-2 hidden sm:table-cell">Category</th>
+                      <th className="px-3 py-2 text-right">Price</th>
+                      <th className="px-3 py-2 text-right">Stock</th>
+                      <th className="px-3 py-2 text-right hidden sm:table-cell">Unit</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E5E7EB] dark:divide-[#25324D]">
+                    {filteredCatalog.map((item, idx) => {
+                      const isHighlighted = idx === highlightedIndex;
+                      const lowStock = item.currentStock <= (item.lowStockLevel ?? 0);
+                      const outOfStock = item.currentStock <= 0;
+                      return (
+                        <tr
+                          key={item._id}
+                          onClick={() => handleItemClick(item)}
+                          className={`cursor-pointer transition ${
+                            isHighlighted
+                              ? 'bg-[#EEF3FF] dark:bg-[#1E2B48]'
+                              : 'hover:bg-[#F7F8FA] dark:hover:bg-[#1B2742]'
+                          }`}
+                        >
+                          <td className="px-3 py-2 font-medium text-[#18202F] dark:text-[#F1F5F9]">
+                            {getItemDisplayName(item)}
+                          </td>
+                          <td className="px-3 py-2 text-[12px] text-[#5B6474] dark:text-[#94A3B8] hidden sm:table-cell">
+                            {item.category || '—'}
+                          </td>
+                          <td className="px-3 py-2 text-right font-semibold text-[#2454D6] dark:text-[#60A5FA] tabular-nums">
+                            ₹{Number(item.sellingPrice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td
+                            className={`px-3 py-2 text-right font-medium tabular-nums ${
+                              outOfStock || lowStock
+                                ? 'text-[#C42B2B] dark:text-[#F87171]'
+                                : 'text-[#0F7B4F] dark:text-[#34D399]'
+                            }`}
+                          >
+                            {item.currentStock}
+                          </td>
+                          <td className="px-3 py-2 text-right text-[12px] text-[#5B6474] dark:text-[#94A3B8] hidden sm:table-cell">
+                            {item.unit}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
                 {filteredCatalog.map((item, idx) => {
@@ -1001,7 +1097,9 @@ export default function NewBill() {
                   className="flex-1 min-w-0 h-[36px] bg-white dark:bg-[#0F1626] text-[#18202F] dark:text-[#F1F5F9] font-medium text-[13px] px-2.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#334155] focus:outline-none focus:border-[#2454D6]"
                 >
                   <option value="">Walk-in Customer</option>
-                  {customersList.map((c) => (
+                  {customersList
+                    .filter((c) => (c.name || '').trim().toLowerCase() !== 'walk-in customer')
+                    .map((c) => (
                     <option key={c._id} value={c._id}>
                       {c.name} {c.phone ? `(${c.phone})` : ''} {c.balanceDue > 0 ? `• Due: ₹${c.balanceDue}` : ''}
                     </option>

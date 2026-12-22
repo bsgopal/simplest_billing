@@ -35,7 +35,15 @@ export const uiTranslations = {
     yesterday: 'Yesterday',
     earlier: 'Earlier',
     noNotifications: 'No notifications',
-    retry: 'Retry'
+    retry: 'Retry',
+    completePayment: 'Complete payment',
+    fullPay: 'Full pay',
+    emiPlan: 'EMI plan',
+    received: 'Received',
+    balance: 'Balance',
+    change: 'Change',
+    fillBalance: 'Fill balance',
+    confirmSale: 'Confirm sale'
   },
   ta: {
     customers: 'வாடிக்கையாளர்கள்',
@@ -59,7 +67,15 @@ export const uiTranslations = {
     yesterday: 'நேற்று',
     earlier: 'முன்பு',
     noNotifications: 'அறிவிப்புகள் இல்லை',
-    retry: 'மீண்டும் முயற்சி'
+    retry: 'மீண்டும் முயற்சி',
+    completePayment: 'கட்டணத்தை முடிக்கவும்',
+    fullPay: 'முழு கட்டணம்',
+    emiPlan: 'EMI திட்டம்',
+    received: 'பெற்றது',
+    balance: 'மீதி',
+    change: 'சில்லறை',
+    fillBalance: 'மீதியை நிரப்பு',
+    confirmSale: 'உறுதி செய்'
   },
   hi: {
     customers: 'ग्राहक',
@@ -83,7 +99,15 @@ export const uiTranslations = {
     yesterday: 'कल',
     earlier: 'पहले',
     noNotifications: 'कोई सूचना नहीं',
-    retry: 'पुनः प्रयास करें'
+    retry: 'पुनः प्रयास करें',
+    completePayment: 'भुगतान पूरा करें',
+    fullPay: 'पूरा भुगतान',
+    emiPlan: 'EMI योजना',
+    received: 'प्राप्त',
+    balance: 'बकाया',
+    change: 'वापसी',
+    fillBalance: 'शेष भरें',
+    confirmSale: 'पुष्टि करें'
   },
   te: {
     customers: 'కస్టమర్లు',
@@ -107,7 +131,15 @@ export const uiTranslations = {
     yesterday: 'నిన్న',
     earlier: 'ముందు',
     noNotifications: 'నోటిఫికేషన్లు లేవు',
-    retry: 'మళ్ళీ ప్రయత్నించండి'
+    retry: 'మళ్ళీ ప్రయత్నించండి',
+    completePayment: 'చెల్లింపు పూర్తి చేయండి',
+    fullPay: 'పూర్తి చెల్లింపు',
+    emiPlan: 'EMI ప్లాన్',
+    received: 'అందుకున్నది',
+    balance: 'మిగిలినది',
+    change: 'చిల్లర',
+    fillBalance: 'మిగిలినది నింపండి',
+    confirmSale: 'నిర్ధారించండి'
   },
   kn: {
     customers: 'ಗ್ರಾಹಕರು',
@@ -131,7 +163,15 @@ export const uiTranslations = {
     yesterday: 'ನಿನ್ನೆ',
     earlier: 'ಹಿಂದಿನದು',
     noNotifications: 'ಅಧಿಸೂಚನೆಗಳಿಲ್ಲ',
-    retry: 'ಮರುಪ್ರಯತ್ನಿಸಿ'
+    retry: 'ಮರುಪ್ರಯತ್ನಿಸಿ',
+    completePayment: 'ಪಾವತಿ ಪೂರ್ಣಗೊಳಿಸಿ',
+    fullPay: 'ಪೂರ್ಣ ಪಾವತಿ',
+    emiPlan: 'EMI ಯೋಜನೆ',
+    received: 'ಸ್ವೀಕರಿಸಿದ',
+    balance: 'ಬಾಕಿ',
+    change: 'ಚಿಲ್ಲರೆ',
+    fillBalance: 'ಬಾಕಿ ತುಂಬಿರಿ',
+    confirmSale: 'ದೃಢೀಕರಿಸಿ'
   },
   ml: {
     customers: 'ഉപഭോക്താക്കൾ',
@@ -155,7 +195,15 @@ export const uiTranslations = {
     yesterday: 'ഇന്നലെ',
     earlier: 'മുമ്പ്',
     noNotifications: 'അറിയിപ്പുകളൊന്നുമില്ല',
-    retry: 'വീണ്ടും ശ്രമിക്കുക'
+    retry: 'വീണ്ടും ശ്രമിക്കുക',
+    completePayment: 'പേയ്‌മെന്റ് പൂർത്തിയാക്കുക',
+    fullPay: 'മുഴുവൻ തുക',
+    emiPlan: 'EMI പ്ലാൻ',
+    received: 'ലഭിച്ചത്',
+    balance: 'ബാക്കി',
+    change: 'ബാക്കി നൽകേണ്ടത്',
+    fillBalance: 'ബാക്കി നിറയ്ക്കുക',
+    confirmSale: 'സ്ഥിരീകരിക്കുക'
   }
 };
 

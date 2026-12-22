@@ -14,6 +14,9 @@ import ShopSetting from '../models/ShopSetting.js';
 import AuditLog from '../models/AuditLog.js';
 import Client from '../models/Client.js';
 import Category from '../models/Category.js';
+import Retailer from '../models/Retailer.js';
+import RetailerLedger from '../models/RetailerLedger.js';
+import RetailerEmiPlan from '../models/RetailerEmiPlan.js';
 
 const baseModels = {
   User,
@@ -29,7 +32,10 @@ const baseModels = {
   ShopSetting,
   AuditLog,
   Client,
-  Category
+  Category,
+  Retailer,
+  RetailerLedger,
+  RetailerEmiPlan
 };
 
 const schemaRegistry = new Map();

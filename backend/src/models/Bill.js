@@ -26,6 +26,16 @@ const billSchema = new mongoose.Schema({
     name: { type: String, default: 'Walk-in Customer' },
     phone: { type: String, default: '' }
   },
+  customerType: { type: String, enum: ['REGULAR', 'RETAILER'], default: 'REGULAR', index: true },
+  retailer: {
+    retailerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Retailer', default: null },
+    name: { type: String, default: '' },
+    phone: { type: String, default: '' },
+    businessName: { type: String, default: '' }
+  },
+  retailerDiscountPercent: { type: Number, default: 0 },
+  paymentFormat: { type: String, enum: ['STANDARD', 'FULL_DISCOUNT', 'EMI'], default: 'STANDARD' },
+  emiPlanId: { type: mongoose.Schema.Types.ObjectId, ref: 'RetailerEmiPlan', default: null },
   items: [billItemSchema],
   subTotal: { type: Number, required: true },
   billDiscount: { type: Number, default: 0 },
@@ -45,7 +55,7 @@ const billSchema = new mongoose.Schema({
   changeReturned: { type: Number, default: 0 },
   status: {
     type: String,
-    enum: ['Paid', 'Credit', 'Cancelled', 'Returned'],
+    enum: ['Paid', 'Credit', 'EMI', 'Cancelled', 'Returned'],
     default: 'Paid',
     index: true
   },

@@ -16,6 +16,7 @@ import {
   Settings,
   Layers,
   Barcode,
+  Store,
   ChevronRight
 } from 'lucide-react';
 
@@ -58,6 +59,7 @@ export default function BottomNav() {
       icon: Users,
       items: [
         { label: 'Customers & Ledger', path: '/customers', icon: Users },
+        { label: 'Retailers & EMI', path: '/retailers', icon: Store, badge: 'EMI' },
         { label: 'Suppliers & Vendors', path: '/suppliers', icon: Truck },
         { label: 'Purchases Inward', path: '/purchases', icon: ShoppingBag }
       ]

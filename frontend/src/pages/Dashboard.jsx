@@ -47,15 +47,18 @@ export default function Dashboard() {
     recentBills: []
   });
   const [loading, setLoading] = useState(true);
+  const [weeklyRetailerDues, setWeeklyRetailerDues] = useState([]);
 
   const fetchMetrics = async () => {
     setLoading(true);
     try {
-      const [metricsRes, billsRes, customersRes] = await Promise.all([
+      const [metricsRes, billsRes, customersRes, retailerDueRes] = await Promise.all([
         axios.get('/api/reports/dashboard'),
         axios.get('/api/bills?limit=10'),
-        axios.get('/api/customers?dueOnly=true')
+        axios.get('/api/customers?dueOnly=true'),
+        axios.get('/api/retailers/due-this-week').catch(() => ({ data: { dues: [] } }))
       ]);
+      setWeeklyRetailerDues(retailerDueRes.data?.dues || []);
 
       const rawPending = customersRes.data?.customers 
         || (Array.isArray(customersRes.data) ? customersRes.data : null) 
@@ -157,6 +160,14 @@ export default function Dashboard() {
             <span>Parties</span>
           </button>
 
+          <button
+            onClick={() => navigate('/retailers')}
+            className="btn-secondary cursor-pointer"
+          >
+            <Store className="w-4 h-4 text-[#5B5CE6]" strokeWidth={1.75} />
+            <span>Retailers</span>
+          </button>
+
           <div className="flex items-center gap-1 ml-auto md:ml-1 border-l border-[#EAECEF] pl-2">
             <button
               onClick={() => navigate('/settings')}
@@ -175,6 +186,33 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      {/* OWNER WEEKLY RETAILER EMI DUE ALERT */}
+      {weeklyRetailerDues.length > 0 && (
+        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-2.5">
+            <div className="p-2 rounded-lg bg-white border border-[#FDE68A] text-[#D97706] shrink-0">
+              <Bell className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-[13px] font-semibold text-[#92400E]">
+                Retailer EMI Due This Week ({weeklyRetailerDues.length})
+              </p>
+              <p className="text-[12px] text-[#B45309] tabular-nums">
+                {weeklyRetailerDues.slice(0, 3).map((d) => `${d.retailerName}: ₹${Number(d.installmentAmount || 0).toFixed(2)} (${new Date(d.nextDueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })})`).join('  •  ')}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/retailers')}
+            className="btn-secondary !h-[30px] !text-[12px] shrink-0 self-start sm:self-auto"
+          >
+            <span>View Retailer Ledger</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* 2. KEY METRICS STRIP (Bento 4-Column Grid) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

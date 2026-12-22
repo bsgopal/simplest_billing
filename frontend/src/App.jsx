@@ -19,6 +19,7 @@ import Items from './pages/Items';
 import Categories from './pages/Categories';
 import StockInward from './pages/StockInward';
 import Customers from './pages/Customers';
+import Retailers from './pages/Retailers';
 import Suppliers from './pages/Suppliers';
 import PurchaseEntry from './pages/PurchaseEntry';
 import Expenses from './pages/Expenses';
@@ -60,6 +61,7 @@ function ProtectedLayout() {
             <Route path="/categories" element={<Categories />} />
             <Route path="/stock" element={<StockInward />} />
             <Route path="/customers" element={<Customers />} />
+            <Route path="/retailers" element={<Retailers />} />
             <Route path="/suppliers" element={<Suppliers />} />
             <Route path="/purchases" element={<PurchaseEntry />} />
             <Route path="/purchases/new" element={<PurchaseEntry />} />

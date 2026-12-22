@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import axios from 'axios';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBilling } from '../context/BillingContext';
@@ -17,7 +18,8 @@ import {
   Check,
   ChevronDown,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Bell
 } from 'lucide-react';
 
 const ROUTE_LABELS = {
@@ -28,6 +30,7 @@ const ROUTE_LABELS = {
   '/categories': 'Categories & Units',
   '/stock': 'Stock Inward',
   '/customers': 'Customers & Ledger',
+  '/retailers': 'Retailers & EMI',
   '/suppliers': 'Suppliers & Vendors',
   '/purchases': 'Purchases Inward',
   '/purchases/new': 'Purchases Inward',
@@ -38,17 +41,58 @@ const ROUTE_LABELS = {
 };
 
 export default function Header() {
-  const { user, shop, logout } = useAuth();
+  const { user, shop, logout, token } = useAuth();
   const { heldBills, resumeHeldBill } = useBilling();
   const { currentLang, selectLanguage, languageList, getLanguageInfo } = useLanguage();
   const [showHeldModal, setShowHeldModal] = useState(false);
   const [showLangDropdown, setShowLangDropdown] = useState(false);
+  const [showDueDropdown, setShowDueDropdown] = useState(false);
+  const [weeklyDues, setWeeklyDues] = useState([]);
+  const pushedNotifRef = useRef(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [currentDate, setCurrentDate] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
 
   const activeLangInfo = getLanguageInfo();
+
+  useEffect(() => {
+    const fetchWeeklyDues = async () => {
+      if (!token && !localStorage.getItem('simple_billing_token')) return;
+      try {
+        const res = await axios.get('/api/retailers/due-this-week');
+        const dues = res.data?.dues || [];
+        setWeeklyDues(dues);
+
+        // Push browser notification to owner for this week's retailer EMI dues
+        if (
+          dues.length > 0 &&
+          !pushedNotifRef.current &&
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          (user?.role === 'owner' || user?.role === 'admin')
+        ) {
+          pushedNotifRef.current = true;
+          const notifyOwner = () => {
+            const first = dues[0];
+            new window.Notification('Retailer EMI Due This Week', {
+              body: `${dues.length} retailer due(s) coming this week. ${first.retailerName}: ₹${Number(first.installmentAmount || 0).toFixed(2)} (${first.billNo})`
+            });
+          };
+          if (window.Notification.permission === 'granted') {
+            notifyOwner();
+          } else if (window.Notification.permission === 'default') {
+            window.Notification.requestPermission().then((perm) => {
+              if (perm === 'granted') notifyOwner();
+            }).catch(() => {});
+          }
+        }
+      } catch {
+        // Ignore silent background poll error
+      }
+    };
+    fetchWeeklyDues();
+  }, [token, location.pathname, user?.role]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -151,6 +195,76 @@ export default function Header() {
               <span>New Bill</span>
             </button>
           )}
+
+          {/* Owner Weekly Retailer EMI Due Notification Bell */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowDueDropdown(!showDueDropdown)}
+              className={`relative flex items-center justify-center w-[32px] h-[32px] rounded-lg border transition ${
+                weeklyDues.length > 0
+                  ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#D97706] hover:bg-[#FEF3C7]'
+                  : 'bg-white border-[#E5E7EB] text-[#6B7280] hover:bg-[#F5F6F8] hover:text-[#111827]'
+              }`}
+              title="Retailer EMI Dues This Week"
+            >
+              <Bell className="w-4 h-4" />
+              {weeklyDues.length > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#DC2626] text-white text-[9px] font-semibold flex items-center justify-center tabular-nums">
+                  {weeklyDues.length}
+                </span>
+              )}
+            </button>
+
+            {showDueDropdown && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowDueDropdown(false)} />
+                <div className="absolute right-0 mt-1.5 w-80 bg-white rounded-xl shadow-xl border border-[#EAECEF] p-2 z-50 text-xs">
+                  <div className="px-2 py-1.5 border-b border-[#F0F1F4] flex items-center justify-between">
+                    <span className="font-semibold text-[#111827]">Retailer EMI Due This Week</span>
+                    <button
+                      type="button"
+                      onClick={() => { setShowDueDropdown(false); navigate('/retailers'); }}
+                      className="text-[11px] font-medium text-[#5B5CE6] hover:underline"
+                    >
+                      Open Ledger
+                    </button>
+                  </div>
+                  {weeklyDues.length === 0 ? (
+                    <div className="py-6 text-center text-[#9CA3AF]">
+                      No retailer EMIs due this week
+                    </div>
+                  ) : (
+                    <div className="max-h-64 overflow-y-auto divide-y divide-[#F3F4F6] mt-1">
+                      {weeklyDues.map((d) => (
+                        <button
+                          key={d.planId}
+                          type="button"
+                          onClick={() => { setShowDueDropdown(false); navigate('/retailers'); }}
+                          className="w-full py-2 px-2 text-left hover:bg-[#FAFAFC] rounded-lg flex items-center justify-between gap-2 transition"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-medium text-[#111827] truncate">{d.retailerName}</div>
+                            <div className="text-[11px] text-[#6B7280] tabular-nums">
+                              {d.billNo} • Due {new Date(d.nextDueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="font-semibold text-[#111827] tabular-nums">
+                              ₹{Number(d.installmentAmount || 0).toFixed(2)}
+                            </div>
+                            <span className={d.urgency === 'overdue' ? 'pill-rose' : 'pill-amber'}>
+                              {d.urgency === 'overdue' ? 'Overdue' : 'This Week'}
+                            </span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
 
           {/* Quick Language Selector */}
           <div className="relative">

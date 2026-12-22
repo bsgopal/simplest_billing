@@ -7,7 +7,9 @@ const BillingContext = createContext(null);
 export const BillingProvider = ({ children }) => {
   const { shop, token, isAuthenticated } = useAuth();
   const [cartItems, setCartItems] = useState([]);
+  const [customerType, setCustomerType] = useState('REGULAR'); // 'REGULAR' | 'RETAILER'
   const [customer, setCustomer] = useState({ name: 'Walk-in Customer', phone: '', balanceDue: 0 });
+  const [retailer, setRetailer] = useState({ retailerId: null, name: '', businessName: '', phone: '', balanceDue: 0 });
   const [billDiscount, setBillDiscount] = useState(0);
   const [notes, setNotes] = useState('');
   const [heldBills, setHeldBills] = useState([]);
@@ -129,7 +131,9 @@ export const BillingProvider = ({ children }) => {
 
   const clearCart = () => {
     setCartItems([]);
+    setCustomerType('REGULAR');
     setCustomer({ name: 'Walk-in Customer', phone: '', balanceDue: 0 });
+    setRetailer({ retailerId: null, name: '', businessName: '', phone: '', balanceDue: 0 });
     setBillDiscount(0);
     setNotes('');
   };
@@ -236,8 +240,12 @@ export const BillingProvider = ({ children }) => {
         updateLineDiscount,
         removeItem,
         clearCart,
+        customerType,
+        setCustomerType,
         customer,
         setCustomer,
+        retailer,
+        setRetailer,
         billDiscount,
         setBillDiscount,
         notes,

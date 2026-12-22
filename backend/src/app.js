@@ -16,6 +16,7 @@ import reportRoutes from './routes/reports.js';
 import settingRoutes from './routes/settings.js';
 import categoryRoutes from './routes/categories.js';
 import transliterateRoutes from './routes/transliterate.js';
+import retailerRoutes from './routes/retailers.js';
 
 import { connectDB } from './config/db.js';
 
@@ -86,6 +87,7 @@ app.use('/api/dayclose', dayCloseRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/settings', settingRoutes);
 app.use('/api/transliterate', transliterateRoutes);
+app.use('/api/retailers', retailerRoutes);
 
 app.get('/', (req, res) => {
   res.json({

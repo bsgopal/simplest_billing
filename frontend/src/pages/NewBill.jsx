@@ -51,8 +51,12 @@ export default function NewBill() {
     updateLineDiscount,
     removeItem,
     clearCart,
+    customerType,
+    setCustomerType,
     customer,
     setCustomer,
+    retailer,
+    setRetailer,
     billDiscount,
     setBillDiscount,
     notes,
@@ -72,6 +76,7 @@ export default function NewBill() {
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [customersList, setCustomersList] = useState([]);
+  const [retailersList, setRetailersList] = useState([]);
   const { currentLang } = useLanguage();
 
   const getItemDisplayName = (it, lang = currentLang) => {
@@ -89,6 +94,10 @@ export default function NewBill() {
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
+  const [retailerModalOpen, setRetailerModalOpen] = useState(false);
+  const [newRetName, setNewRetName] = useState('');
+  const [newRetBusiness, setNewRetBusiness] = useState('');
+  const [newRetPhone, setNewRetPhone] = useState('');
   const [cameraScanOpen, setCameraScanOpen] = useState(false);
   const [quickRateModalOpen, setQuickRateModalOpen] = useState(false);
   const [quickRateCategory, setQuickRateCategory] = useState('All');
@@ -288,15 +297,17 @@ export default function NewBill() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [itemsRes, quickRes, custRes, catsRes] = await Promise.all([
+        const [itemsRes, quickRes, custRes, retRes, catsRes] = await Promise.all([
           axios.get('/api/items?active=true'),
           axios.get('/api/items/quick'),
           axios.get('/api/customers'),
+          axios.get('/api/retailers'),
           axios.get('/api/items/categories-units')
         ]);
         setAllItems(itemsRes.data || []);
         setQuickItems(quickRes.data || []);
         setCustomersList(custRes.data?.customers || []);
+        setRetailersList(retRes.data?.retailers || []);
         setCategories(catsRes.data?.categories || []);
       } catch (err) {
         console.error('Error loading bill data:', err);
@@ -470,6 +481,33 @@ export default function NewBill() {
       setNewCustPhone('');
     } catch (err) {
       showToast('Error creating customer', 'error');
+    }
+  };
+
+  const handleAddNewRetailer = async (e) => {
+    e.preventDefault();
+    if (!newRetName.trim()) return;
+    try {
+      const res = await axios.post('/api/retailers', {
+        name: newRetName.trim(),
+        businessName: newRetBusiness.trim(),
+        phone: newRetPhone.trim()
+      });
+      setRetailer({
+        retailerId: res.data._id,
+        name: res.data.name,
+        businessName: res.data.businessName || '',
+        phone: res.data.phone || '',
+        balanceDue: 0
+      });
+      setRetailersList(prev => [res.data, ...prev]);
+      setRetailerModalOpen(false);
+      setNewRetName('');
+      setNewRetBusiness('');
+      setNewRetPhone('');
+      showToast('Retailer customer created', 'success');
+    } catch (err) {
+      showToast('Error creating retailer', 'error');
     }
   };
 
@@ -892,47 +930,112 @@ export default function NewBill() {
             </div>
           )}
 
-          {/* Customer Selection Bar */}
-          <div className="p-2.5 sm:p-3 bg-slate-900 text-white flex items-center justify-between gap-2">
-            <div className="flex-1 min-w-0">
-              <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Customer</span>
-              <select
-                value={customer?.customerId || ''}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (!val) {
-                    setCustomer({ name: 'Walk-in Customer', phone: '', balanceDue: 0 });
-                  } else {
-                    const c = customersList.find(x => x._id === val);
-                    if (c) {
-                      setCustomer({
-                        customerId: c._id,
-                        name: c.name,
-                        phone: c.phone,
-                        balanceDue: c.balanceDue || 0
-                      });
-                    }
-                  }
-                }}
-                className="w-full bg-slate-800 text-white font-extrabold text-xs py-1 px-2 rounded-lg border border-slate-700 focus:outline-hidden"
-              >
-                <option value="">Walk-in Customer</option>
-                {customersList.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.name} {c.phone ? `(${c.phone})` : ''} {c.balanceDue > 0 ? `• Due: ₹${c.balanceDue}` : ''}
-                  </option>
-                ))}
-              </select>
+          {/* Customer / Retailer Selection Bar */}
+          <div className="p-2.5 sm:p-3 bg-slate-900 text-white space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                {customerType === 'RETAILER' ? 'Retailer Customer' : 'Customer'}
+              </span>
+              <div className="inline-flex bg-slate-800 p-0.5 rounded-lg border border-slate-700 text-[10px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setCustomerType('REGULAR')}
+                  className={`px-2 py-0.5 rounded-md transition ${
+                    customerType === 'REGULAR' ? 'bg-[#5B5CE6] text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Regular
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCustomerType('RETAILER')}
+                  className={`px-2 py-0.5 rounded-md transition ${
+                    customerType === 'RETAILER' ? 'bg-[#5B5CE6] text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Retailer
+                </button>
+              </div>
             </div>
 
-            <button
-              onClick={() => setCustomerModalOpen(true)}
-              className="p-1.5 bg-slate-800 hover:bg-slate-700 text-brand-400 rounded-lg text-xs font-bold shrink-0 mt-3 flex items-center gap-1 border border-slate-700"
-              title="Add new customer"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>+ New</span>
-            </button>
+            {customerType === 'REGULAR' ? (
+              <div className="flex items-center gap-2">
+                <select
+                  value={customer?.customerId || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) {
+                      setCustomer({ name: 'Walk-in Customer', phone: '', balanceDue: 0 });
+                    } else {
+                      const c = customersList.find(x => x._id === val);
+                      if (c) {
+                        setCustomer({
+                          customerId: c._id,
+                          name: c.name,
+                          phone: c.phone,
+                          balanceDue: c.balanceDue || 0
+                        });
+                      }
+                    }
+                  }}
+                  className="flex-1 min-w-0 bg-slate-800 text-white font-extrabold text-xs py-1.5 px-2 rounded-lg border border-slate-700 focus:outline-hidden"
+                >
+                  <option value="">Walk-in Customer</option>
+                  {customersList.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name} {c.phone ? `(${c.phone})` : ''} {c.balanceDue > 0 ? `• Due: ₹${c.balanceDue}` : ''}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => setCustomerModalOpen(true)}
+                  className="p-1.5 bg-slate-800 hover:bg-slate-700 text-[#A5B4FC] rounded-lg text-xs font-bold shrink-0 flex items-center gap-1 border border-slate-700"
+                  title="Add new customer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>+ New</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <select
+                  value={retailer?.retailerId || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (!val) {
+                      setRetailer({ retailerId: null, name: '', businessName: '', phone: '', balanceDue: 0 });
+                    } else {
+                      const r = retailersList.find(x => x._id === val);
+                      if (r) {
+                        setRetailer({
+                          retailerId: r._id,
+                          name: r.name,
+                          businessName: r.businessName || '',
+                          phone: r.phone || '',
+                          balanceDue: r.balanceDue || 0
+                        });
+                      }
+                    }
+                  }}
+                  className="flex-1 min-w-0 bg-slate-800 text-white font-extrabold text-xs py-1.5 px-2 rounded-lg border border-[#5B5CE6]/60 focus:outline-hidden"
+                >
+                  <option value="">-- Select Retailer Customer --</option>
+                  {retailersList.map((r) => (
+                    <option key={r._id} value={r._id}>
+                      {r.name}{r.businessName ? ` (${r.businessName})` : ''} {r.phone ? `• ${r.phone}` : ''} {r.balanceDue > 0 ? `• EMI Due: ₹${r.balanceDue}` : ''}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => setRetailerModalOpen(true)}
+                  className="p-1.5 bg-[#5B5CE6] hover:bg-[#4F46E5] text-white rounded-lg text-xs font-bold shrink-0 flex items-center gap-1"
+                  title="Add new retailer customer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>+ New</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Cart Items List */}
@@ -1165,6 +1268,66 @@ export default function NewBill() {
                 className="py-2.5 bg-brand-500 text-white font-black rounded-xl text-xs"
               >
                 Save Customer
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Quick Add Retailer Customer Modal (Separate from Regular Customer) */}
+      {retailerModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <form onSubmit={handleAddNewRetailer} className="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl border border-[#EAECEF]">
+            <h3 className="font-semibold text-[#111827] text-sm mb-3">Add Retailer Customer</h3>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-medium text-[#4B5563] block mb-1">Retailer Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Karthik Traders"
+                  value={newRetName}
+                  onChange={(e) => setNewRetName(e.target.value)}
+                  className="input-saas w-full"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-[#4B5563] block mb-1">Shop / Business Name</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Sri Murugan Store"
+                  value={newRetBusiness}
+                  onChange={(e) => setNewRetBusiness(e.target.value)}
+                  className="input-saas w-full"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-[#4B5563] block mb-1">Mobile Number</label>
+                <input
+                  type="tel"
+                  maxLength="10"
+                  placeholder="10-digit number"
+                  value={newRetPhone}
+                  onChange={(e) => setNewRetPhone(e.target.value)}
+                  className="input-saas w-full"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setRetailerModalOpen(false)}
+                className="btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-primary"
+              >
+                Save Retailer
               </button>
             </div>
           </form>

@@ -16,7 +16,19 @@ router.get('/', protect, async (req, res) => {
 
 router.post('/', protect, async (req, res) => {
   try {
-    const { supplierId, supplierBillNo, items, paidNow = 0, updateItemRates = true, notes } = req.body;
+    const {
+      supplierId,
+      supplierBillNo,
+      invoiceNumber,
+      purchaseDate,
+      date,
+      items,
+      paidNow,
+      paidAmount,
+      updateItemRates = true,
+      notes
+    } = req.body;
+
     if (!supplierId || !items || !items.length) {
       return res.status(400).json({ message: 'Supplier and at least 1 item are required' });
     }
@@ -27,31 +39,39 @@ router.post('/', protect, async (req, res) => {
 
     let totalAmount = 0;
     const processedItems = items.map(item => {
-      const amt = (parseFloat(item.qty) || 0) * (parseFloat(item.costRate) || 0);
+      const qty = parseFloat(item.qty ?? item.quantity) || 0;
+      const costRate = parseFloat(item.costRate ?? item.costPrice) || 0;
+      const sellRate = parseFloat(item.sellRate ?? item.sellPrice) || 0;
+      const amt = item.total !== undefined ? (parseFloat(item.total) || qty * costRate) : (qty * costRate);
       totalAmount += amt;
       return {
-        itemId: item.itemId,
-        name: item.name,
-        qty: parseFloat(item.qty),
-        unit: item.unit,
-        costRate: parseFloat(item.costRate),
-        sellRate: parseFloat(item.sellRate) || 0,
+        itemId: item.itemId || null,
+        name: item.name || item.itemName || 'Item',
+        qty,
+        unit: item.unit || 'pcs',
+        costRate,
+        sellRate,
         amount: amt
       };
     });
 
-    const paid = parseFloat(paidNow) || 0;
+    const paid = parseFloat(paidNow ?? paidAmount) || 0;
     const balanceDue = Math.max(0, totalAmount - paid);
 
+    const lastPurchase = await models.Purchase.findOne().sort({ createdAt: -1 });
+    const lastNum = lastPurchase?.purchaseNo ? parseInt(lastPurchase.purchaseNo.replace(/\D/g, ''), 10) : 0;
     const count = await models.Purchase.countDocuments();
-    const purchaseNo = `P-${String(count + 1).padStart(4, '0')}`;
+    const nextSeq = Math.max(lastNum || 0, count) + 1;
+    const purchaseNo = `P-${String(nextSeq).padStart(4, '0')}`;
+
+    const parsedDate = (purchaseDate || date) ? new Date(purchaseDate || date) : new Date();
 
     const purchase = await models.Purchase.create({
       purchaseNo,
       supplierId: supplier._id,
       supplierName: supplier.name,
-      supplierBillNo: supplierBillNo || '',
-      date: new Date(),
+      supplierBillNo: supplierBillNo ?? invoiceNumber ?? '',
+      date: isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
       items: processedItems,
       totalAmount,
       paidAmount: paid,

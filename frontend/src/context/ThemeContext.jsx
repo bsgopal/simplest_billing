@@ -4,8 +4,8 @@ const ThemeContext = createContext(null);
 
 export const ThemeProvider = ({ children }) => {
   const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem('simple_billing_theme');
-    return saved === 'light' ? 'light' : 'dark';
+    const saved = localStorage.getItem('simple_billing_theme_v2');
+    return saved === 'dark' ? 'dark' : 'light';
   });
 
   useEffect(() => {
@@ -16,7 +16,7 @@ export const ThemeProvider = ({ children }) => {
       root.classList.remove('dark');
     }
     root.setAttribute('data-theme', theme);
-    localStorage.setItem('simple_billing_theme', theme);
+    localStorage.setItem('simple_billing_theme_v2', theme);
   }, [theme]);
 
   const toggleTheme = () => {

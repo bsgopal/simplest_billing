@@ -199,22 +199,22 @@ export default function Header() {
           {location.pathname !== '/billing' && (
             <button
               onClick={() => navigate('/billing')}
-              className="hidden sm:inline-flex items-center gap-1.5 h-[32px] px-3 bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-medium rounded-lg text-[13px] transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 h-[32px] px-3 bg-[#0891B2] hover:bg-[#0E7490] text-white font-semibold rounded-lg text-[13px] shadow-[0_2px_6px_rgba(8,145,178,0.3)] transition-colors"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               <span>New Bill</span>
             </button>
           )}
 
-          {/* 1-Click Dark / Light Theme Toggle */}
+          {/* 1-Click Aqua / Dark Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}
-            className="inline-flex items-center gap-1.5 h-[32px] px-2.5 bg-white hover:bg-[#F5F6F8] text-[#111827] rounded-lg text-[12px] font-semibold transition border border-[#E5E7EB]"
-            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            className="inline-flex items-center gap-1.5 h-[32px] px-2.5 bg-[#F4FCFD] hover:bg-[#E1F5F8] text-[#071921] rounded-lg text-[12px] font-semibold transition border border-[#99D6E0]"
+            title={isDark ? 'Switch to Light Aqua Mode' : 'Switch to Dark Mode'}
           >
-            {isDark ? <Sun className="w-3.5 h-3.5 text-[#FBBF24]" /> : <Moon className="w-3.5 h-3.5 text-[#5B5CE6]" />}
-            <span className="hidden sm:inline">{isDark ? 'Light' : 'Dark'}</span>
+            {isDark ? <Sun className="w-3.5 h-3.5 text-[#FBBF24]" /> : <Moon className="w-3.5 h-3.5 text-[#0891B2]" />}
+            <span className="hidden sm:inline">{isDark ? 'Aqua' : 'Dark'}</span>
           </button>
 
           {/* Owner Weekly Retailer EMI Due Notification Bell */}

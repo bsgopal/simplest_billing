@@ -110,7 +110,7 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className="hidden md:flex flex-col w-[228px] lg:w-[240px] bg-[#EEF1F6] border-r border-[#D8DEE9] shadow-[2px_0_10px_-3px_rgba(15,23,42,0.07)] h-[calc(100vh-54px)] sticky top-[54px] px-2.5 py-3 select-none shrink-0">
+    <aside className="hidden md:flex flex-col w-[228px] lg:w-[240px] bg-[#DCF1F5] border-r border-[#A8DCE6] shadow-[3px_0_14px_-3px_rgba(8,145,178,0.12)] h-[calc(100vh-54px)] sticky top-[54px] px-2.5 py-3 select-none shrink-0">
       <div className="space-y-2 flex-1 overflow-y-auto pr-0.5">
         {menuGroups.map((group) => {
           if (group.isSingle) {
@@ -122,8 +122,8 @@ export default function Sidebar() {
                 onClick={() => navigate(group.path)}
                 className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] transition-all ${
                   isActive
-                    ? 'bg-white text-[#090D16] font-semibold border border-[#CBD5E1] shadow-[0_2px_6px_rgba(15,23,42,0.08)]'
-                    : 'text-[#334155] hover:text-[#090D16] hover:bg-white/80 hover:shadow-xs font-medium border border-transparent'
+                    ? 'bg-[#F7FDFE] text-[#071921] font-semibold border border-[#7AC7D4] shadow-[0_2px_8px_rgba(8,145,178,0.15)]'
+                    : 'text-[#0F3642] hover:text-[#071921] hover:bg-[#F7FDFE]/80 hover:shadow-xs font-medium border border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
@@ -177,8 +177,8 @@ export default function Sidebar() {
                         onClick={() => navigate(child.path)}
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition-all ${
                           isChildActive
-                            ? 'bg-white text-[#090D16] font-semibold border border-[#CBD5E1] shadow-[0_2px_6px_rgba(15,23,42,0.08)]'
-                            : 'text-[#334155] hover:text-[#090D16] hover:bg-white/80 hover:shadow-xs font-medium border border-transparent'
+                            ? 'bg-[#F7FDFE] text-[#071921] font-semibold border border-[#7AC7D4] shadow-[0_2px_8px_rgba(8,145,178,0.15)]'
+                            : 'text-[#0F3642] hover:text-[#071921] hover:bg-[#F7FDFE]/80 hover:shadow-xs font-medium border border-transparent'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">

@@ -25,9 +25,9 @@ export default function RetailerLedger() {
   const { user } = useAuth();
   const { showToast } = useToast();
 
-  const [ledgerData, setLedgerData] = useState({ ledger: [], emiPlans: [] });
+  const [ledgerData, setLedgerData] = useState({ ledger: [], emiPlans: [], bills: [] });
   const [loadingLedger, setLoadingLedger] = useState(true);
-  const [ledgerTab, setLedgerTab] = useState('LEDGER'); // 'LEDGER' | 'EMI'
+  const [ledgerTab, setLedgerTab] = useState('LEDGER'); // 'LEDGER' | 'BILLS' | 'EMI'
 
   // Update EMI Payment Modal
   const [payingPlan, setPayingPlan] = useState(null);
@@ -50,7 +50,8 @@ export default function RetailerLedger() {
       const res = await axios.get(endpoint);
       setLedgerData({
         ledger: res.data?.ledger || [],
-        emiPlans: res.data?.emiPlans || []
+        emiPlans: res.data?.emiPlans || [],
+        bills: res.data?.bills || []
       });
     } catch {
       showToast('Error loading payment ledger', 'error');
@@ -162,6 +163,15 @@ export default function RetailerLedger() {
           </button>
           <button
             type="button"
+            onClick={() => setLedgerTab('BILLS')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
+              ledgerTab === 'BILLS' ? 'bg-white text-[#111827] shadow-2xs' : 'text-[#6B7280]'
+            }`}
+          >
+            Retailer Bills ({ledgerData.bills?.length || 0})
+          </button>
+          <button
+            type="button"
             onClick={() => setLedgerTab('EMI')}
             className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
               ledgerTab === 'EMI' ? 'bg-white text-[#111827] shadow-2xs' : 'text-[#6B7280]'
@@ -229,6 +239,64 @@ export default function RetailerLedger() {
                       </td>
                       <td className="py-2.5 px-3 text-right font-semibold text-[#111827]">
                         ₹{Number(e.balance || 0).toFixed(2)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : ledgerTab === 'BILLS' ? (
+          <div className="border border-[#EAECEF] rounded-xl overflow-hidden overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[12px]">
+              <thead>
+                <tr className="bg-[#FAFAFC] border-b border-[#F0F1F4] text-[#6B7280] font-semibold">
+                  <th className="py-2.5 px-3">Bill No</th>
+                  <th className="py-2.5 px-3">Date &amp; Time</th>
+                  <th className="py-2.5 px-3">Items</th>
+                  <th className="py-2.5 px-3">Format</th>
+                  <th className="py-2.5 px-3 text-right">Discount</th>
+                  <th className="py-2.5 px-3 text-right">Grand Total</th>
+                  <th className="py-2.5 px-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F3F4F6] tabular-nums">
+                {ledgerData.bills?.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-10 text-center text-[#9CA3AF]">
+                      No retailer bills recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  ledgerData.bills.map((b) => (
+                    <tr key={b._id} className="hover:bg-[#FAFAFC]">
+                      <td className="py-2.5 px-3 font-mono font-semibold text-[#111827]">{b.billNo}</td>
+                      <td className="py-2.5 px-3 text-[#6B7280]">
+                        {new Date(b.date).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </td>
+                      <td className="py-2.5 px-3 text-[#374151]">{b.items?.length || 0} items</td>
+                      <td className="py-2.5 px-3">
+                        <span className={b.paymentFormat === 'EMI' ? 'pill-indigo' : 'pill-green'}>
+                          {b.paymentFormat === 'EMI' ? 'EMI' : 'Full Pay'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-[#059669]">
+                        {b.billDiscount > 0 ? `-₹${Number(b.billDiscount).toFixed(2)}` : '—'}
+                        {b.retailerDiscountPercent > 0 ? ` (${b.retailerDiscountPercent}%)` : ''}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-semibold text-[#111827]">
+                        ₹{Number(b.grandTotal || 0).toFixed(2)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <span className={b.status === 'EMI' ? 'pill-amber' : 'pill-green'}>
+                          {b.status}
+                        </span>
                       </td>
                     </tr>
                   ))

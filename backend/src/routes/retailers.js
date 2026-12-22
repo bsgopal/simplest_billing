@@ -124,33 +124,35 @@ router.get('/due-this-week', protect, async (req, res) => {
   }
 });
 
-// Get all retailer ledger & EMI plans across all retailers (for standalone /retailer-ledger view)
+// Get all retailer ledger, EMI plans & retailer bills across all retailers (for standalone /retailer-ledger view)
 router.get('/ledger/all', protect, async (req, res) => {
   try {
     const models = getTenantDb(req.customerCode);
-    const [ledger, emiPlans] = await Promise.all([
+    const [ledger, emiPlans, bills] = await Promise.all([
       models.RetailerLedger.find({}).sort({ date: -1 }),
-      models.RetailerEmiPlan.find({}).sort({ createdAt: -1 })
+      models.RetailerEmiPlan.find({}).sort({ createdAt: -1 }),
+      models.Bill.find({ customerType: 'RETAILER' }).sort({ date: -1 }).limit(100)
     ]);
-    res.json({ ledger, emiPlans });
+    res.json({ ledger, emiPlans, bills });
   } catch (error) {
     res.status(500).json({ message: 'Error fetching retailer ledger', error: error.message });
   }
 });
 
-// Get full retailer ledger & EMI plans
+// Get full retailer ledger, EMI plans & retailer bills
 router.get('/:id/ledger', protect, async (req, res) => {
   try {
     const models = getTenantDb(req.customerCode);
     const retailer = await models.Retailer.findById(req.params.id);
     if (!retailer) return res.status(404).json({ message: 'Retailer not found' });
 
-    const [ledger, emiPlans] = await Promise.all([
+    const [ledger, emiPlans, bills] = await Promise.all([
       models.RetailerLedger.find({ retailerId: req.params.id }).sort({ date: -1 }),
-      models.RetailerEmiPlan.find({ retailerId: req.params.id }).sort({ createdAt: -1 })
+      models.RetailerEmiPlan.find({ retailerId: req.params.id }).sort({ createdAt: -1 }),
+      models.Bill.find({ customerType: 'RETAILER', 'retailer.retailerId': req.params.id }).sort({ date: -1 }).limit(100)
     ]);
 
-    res.json({ retailer, ledger, emiPlans });
+    res.json({ retailer, ledger, emiPlans, bills });
   } catch (error) {
     res.status(500).json({ message: 'Error fetching retailer ledger', error: error.message });
   }

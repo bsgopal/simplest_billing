@@ -390,10 +390,20 @@ router.post('/', protect, async (req, res) => {
 
 router.get('/', protect, async (req, res) => {
   try {
-    const { page = 1, limit = 50, search, status, startDate, endDate } = req.query;
+    const { page = 1, limit = 50, search, status, startDate, endDate, customerType, retailerId } = req.query;
     const models = getTenantDb(req.customerCode);
 
     const query = {};
+    if (customerType === 'RETAILER') {
+      query.customerType = 'RETAILER';
+      if (retailerId) {
+        query['retailer.retailerId'] = retailerId;
+      }
+    } else if (customerType !== 'ALL') {
+      // Keep regular billing history strictly separate from retailer billing history
+      query.customerType = { $ne: 'RETAILER' };
+    }
+
     if (status && status !== 'All') {
       query.status = status;
     }

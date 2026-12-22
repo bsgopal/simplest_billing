@@ -136,7 +136,7 @@ export default function Header({ sidebarCollapsed = false, onOpenMobileDrawer })
 
   return (
     <>
-      <header className="dash-header dash-shell h-[56px] bg-white dark:bg-[#131C31] text-[#18202F] dark:text-[#F1F5F9] border-b border-[#E2E6ED] dark:border-[#25324D] sticky top-0 z-40 flex items-center justify-between shrink-0">
+      <header className="dash-header dash-shell h-[56px] bg-white dark:bg-[#131C31] text-[#18202F] dark:text-[#F1F5F9] border-b border-[#E5E7EB] dark:border-[#25324D] sticky top-0 z-40 flex items-center justify-between shrink-0">
         {/* Left Block: Matches Sidebar Width (240px or 64px) on md+ */}
         <div className="flex items-center h-full min-w-0">
           {/* Mobile Menu Button (< 768px) */}
@@ -163,7 +163,7 @@ export default function Header({ sidebarCollapsed = false, onOpenMobileDrawer })
             <img
               src={logoImg}
               alt={shopName}
-              className="h-7 w-7 object-contain rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] bg-white shrink-0"
+              className="h-7 w-7 object-contain rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] bg-white shrink-0"
             />
             <div className={`min-w-0 flex-1 flex items-center gap-1.5 ${sidebarCollapsed ? 'md:hidden' : ''}`}>
               <span
@@ -172,7 +172,7 @@ export default function Header({ sidebarCollapsed = false, onOpenMobileDrawer })
               >
                 {shopName}
               </span>
-              <span className="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded-[4px] bg-[#EEF2FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD] shrink-0">
+              <span className="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded-[4px] bg-[#EEF3FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD] shrink-0">
                 {shopType}
               </span>
             </div>
@@ -191,7 +191,7 @@ export default function Header({ sidebarCollapsed = false, onOpenMobileDrawer })
             <button
               type="button"
               onClick={() => navigate('/billing')}
-              className="dash-btn-flat hidden md:inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[13px] font-semibold transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2454D6]"
+              className="dash-btn-flat hidden md:inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2454D6]"
             >
               <Plus className="w-4 h-4 stroke-[2.25]" />
               <span>New Bill</span>
@@ -327,7 +327,7 @@ export default function Header({ sidebarCollapsed = false, onOpenMobileDrawer })
               aria-expanded={showUserDropdown}
               className="dash-btn-flat inline-flex items-center gap-2 min-h-[44px] md:min-h-[36px] md:h-[36px] px-2 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] bg-white dark:bg-[#131C31] text-[#18202F] dark:text-[#F1F5F9] hover:bg-[#F3F5F8] dark:hover:bg-[#1B2742] transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2454D6]"
             >
-              <span className="w-6 h-6 rounded-full bg-[#14213D] text-white text-[11px] font-semibold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-full bg-[#2454D6] text-white text-[11px] font-semibold flex items-center justify-center shrink-0">
                 {userInitials}
               </span>
               <span className="hidden sm:inline text-[13px] font-medium max-w-[110px] truncate">
@@ -372,8 +372,8 @@ export default function Header({ sidebarCollapsed = false, onOpenMobileDrawer })
                           }}
                           className={`w-full flex items-center justify-between px-2 py-1.5 rounded-[6px] text-[12px] text-left transition ${
                             currentLang === lang.code
-                              ? 'bg-[#EEF2FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD] font-semibold'
-                              : 'text-[#18202F] dark:text-[#E2E8F0] hover:bg-[#F3F5F8] dark:hover:bg-[#1B2742]'
+                              ? 'bg-[#EEF3FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD] font-semibold'
+                              : 'text-[#18202F] dark:text-[#E2E8F0] hover:bg-[#F3F4F6] dark:hover:bg-[#1B2742]'
                           }`}
                         >
                           <span>{lang.native} ({lang.label})</span>

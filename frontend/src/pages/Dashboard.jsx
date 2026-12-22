@@ -343,7 +343,7 @@ export default function Dashboard() {
                   <button
                     type="button"
                     onClick={() => navigate('/billing')}
-                    className="dash-btn-flat inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[13px] font-semibold transition active:scale-[0.98]"
+                    className="dash-btn-flat inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold transition active:scale-[0.98]"
                   >
                     <Plus className="w-4 h-4" />
                     <span>New Bill</span>
@@ -510,7 +510,7 @@ export default function Dashboard() {
         <button
           type="button"
           onClick={() => navigate('/billing')}
-          className="dash-btn-flat w-full min-h-[44px] rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[14px] font-semibold flex items-center justify-center gap-2 transition active:scale-[0.98]"
+          className="dash-btn-flat w-full min-h-[44px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition active:scale-[0.98]"
         >
           <Plus className="w-4 h-4 stroke-[2.25]" />
           <span>New Bill</span>

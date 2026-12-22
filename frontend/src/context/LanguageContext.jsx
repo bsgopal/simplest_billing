@@ -31,7 +31,9 @@ export function LanguageProvider({ children }) {
   }, [currentLang]);
 
   useEffect(() => {
-    // Attempt to sync language from store settings if available
+    // Only sync language from store settings when authenticated
+    const token = localStorage.getItem('simple_billing_token');
+    if (!token) return;
     axios.get('/api/settings').then(res => {
       if (res.data?.defaultLanguage) {
         const stored = localStorage.getItem('simple_billing_lang');

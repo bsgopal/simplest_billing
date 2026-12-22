@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getTenantDb } from '../config/tenantConnectionManager.js';
 
 const RENIC_MASTER_URL = process.env.RENIC_MASTER_URL || 'https://renicsoft-backend.vercel.app';
 const tenantCache = new Map();
@@ -19,7 +20,7 @@ export async function verifyTenantWithRenic(customerCode) {
   }
 
   try {
-    const res = await axios.get(`${RENIC_MASTER_URL}/api/v1/tenant/${clean}`, { timeout: 4000 });
+    const res = await axios.get(`${RENIC_MASTER_URL}/api/v1/tenant/${clean}`, { timeout: 6500 });
     if (res.data && res.data.success && res.data.tenant) {
       const result = {
         verified: true,
@@ -29,6 +30,14 @@ export async function verifyTenantWithRenic(customerCode) {
         licenseStatus: res.data.tenant.licenseStatus || 'active'
       };
       tenantCache.set(clean, { result, expiresAt: Date.now() + 10 * 60 * 1000 }); // Cache 10 mins
+      try {
+        const { Client } = getTenantDb(clean);
+        await Client.findOneAndUpdate(
+          { shopCode: clean },
+          { shopCode: clean, shopName: result.shopName, isActive: true, licenseStatus: result.licenseStatus },
+          { upsert: true }
+        );
+      } catch {}
       return result;
     }
   } catch (err) {
@@ -37,10 +46,25 @@ export async function verifyTenantWithRenic(customerCode) {
       tenantCache.set(clean, { result, expiresAt: Date.now() + 60 * 1000 }); // Cache negative 1 min
       return result;
     }
-    // If Renic Soft is temporarily unreachable and tenant was previously verified, keep them running
+    // If Renic Soft is temporarily unreachable and tenant was previously verified in cache or DB, keep them running
     if (cached?.result?.verified) {
       return cached.result;
     }
+    try {
+      const { Client } = getTenantDb(clean);
+      const localClient = await Client.findOne({ shopCode: clean, isActive: true });
+      if (localClient) {
+        const fallback = {
+          verified: true,
+          customerCode: clean,
+          shopName: localClient.shopName || 'Retail Store',
+          softwareProduct: 'SIMPLE_BILLING',
+          licenseStatus: localClient.licenseStatus || 'active'
+        };
+        tenantCache.set(clean, { result: fallback, expiresAt: Date.now() + 5 * 60 * 1000 });
+        return fallback;
+      }
+    } catch {}
   }
 
   return { verified: false, reason: 'VERIFICATION_UNAVAILABLE', message: 'Unable to verify client registration with Renic Soft HQ.' };

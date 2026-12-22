@@ -150,20 +150,20 @@ export default function Sidebar({
     <MotionConfig reducedMotion="user">
       <div className="flex flex-col h-full">
         {isMobileDrawer && (
-          <div className="h-[56px] px-4 border-b border-white/10 flex items-center justify-between shrink-0">
-            <span className="text-[14px] font-semibold text-white">Navigation</span>
+          <div className="h-[56px] px-4 border-b border-[#E5E7EB] dark:border-white/10 flex items-center justify-between shrink-0">
+            <span className="text-[14px] font-semibold text-[#18202F] dark:text-white">Navigation</span>
             <button
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation menu"
-              className="dash-btn-flat min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[6px] text-white/80 hover:text-white hover:bg-white/10 transition"
+              className="dash-btn-flat min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[6px] text-[#5B6474] dark:text-white/80 hover:text-[#18202F] dark:hover:text-white hover:bg-[#F3F4F6] dark:hover:bg-white/10 transition"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto px-2 py-3 space-y-1">
+        <div className="flex-1 overflow-y-auto thin-scrollbar px-2 py-3 space-y-1">
           {menuGroups.map((group) => {
             if (group.isSingle) {
               const Icon = group.icon;
@@ -179,18 +179,18 @@ export default function Sidebar({
                     isCollapsedMode ? 'justify-center px-0' : 'px-3 gap-2.5'
                   } min-h-[44px] md:min-h-[38px] rounded-[6px] text-[13px] transition-colors active:scale-[0.98] ${
                     active
-                      ? 'text-[#14213D] font-semibold'
-                      : 'text-white/80 hover:text-white hover:bg-white/10 font-medium'
+                      ? 'text-[#2454D6] dark:text-[#93C5FD] font-semibold'
+                      : 'text-[#18202F] dark:text-white/80 hover:bg-[#F3F4F6] dark:hover:bg-white/10 font-medium'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId={isMobileDrawer ? 'mobile-sidebar-active' : 'desktop-sidebar-active'}
                       transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                      className="absolute inset-0 rounded-[6px] bg-white z-0"
+                      className="absolute inset-0 rounded-[6px] bg-[#EEF3FF] dark:bg-[#1E2B48] z-0"
                     />
                   )}
-                  <Icon className={`w-4 h-4 shrink-0 relative z-10 ${active ? 'text-[#14213D]' : 'text-white/75'}`} strokeWidth={1.85} />
+                  <Icon className={`w-4 h-4 shrink-0 relative z-10 ${active ? 'text-[#2454D6] dark:text-[#93C5FD]' : 'text-[#5B6474] dark:text-white/75'}`} strokeWidth={1.85} />
                   {!isCollapsedMode && (
                     <span className="truncate relative z-10">{group.label}</span>
                   )}
@@ -204,7 +204,7 @@ export default function Sidebar({
 
             if (isCollapsedMode) {
               return (
-                <div key={group.id} className="pt-1 space-y-1 border-t border-white/10">
+                <div key={group.id} className="pt-1 space-y-1 border-t border-[#E5E7EB] dark:border-white/10">
                   {group.children.map((child) => {
                     const ChildIcon = child.icon;
                     const active = isPathActive(child.path);
@@ -217,15 +217,15 @@ export default function Sidebar({
                         aria-label={child.label}
                         className={`dash-btn-flat relative w-full flex items-center justify-center min-h-[38px] rounded-[6px] transition-colors active:scale-[0.98] ${
                           active
-                            ? 'text-[#14213D]'
-                            : 'text-white/75 hover:text-white hover:bg-white/10'
+                            ? 'text-[#2454D6] dark:text-[#93C5FD]'
+                            : 'text-[#5B6474] dark:text-white/75 hover:text-[#18202F] dark:hover:text-white hover:bg-[#F3F4F6] dark:hover:bg-white/10'
                         }`}
                       >
                         {active && (
                           <motion.span
                             layoutId={isMobileDrawer ? 'mobile-sidebar-active' : 'desktop-sidebar-active'}
                             transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                            className="absolute inset-0 rounded-[6px] bg-white z-0"
+                            className="absolute inset-0 rounded-[6px] bg-[#EEF3FF] dark:bg-[#1E2B48] z-0"
                           />
                         )}
                         <ChildIcon className="w-4 h-4 shrink-0 relative z-10" strokeWidth={1.85} />
@@ -242,15 +242,15 @@ export default function Sidebar({
                   type="button"
                   onClick={() => toggleGroup(group.id)}
                   className={`dash-btn-flat w-full flex items-center justify-between px-3 py-1.5 text-[12px] font-medium rounded-[6px] transition-colors ${
-                    hasActiveChild ? 'text-white' : 'text-white/65 hover:text-white'
+                    hasActiveChild ? 'text-[#18202F] dark:text-white' : 'text-[#5B6474] dark:text-white/65 hover:text-[#18202F] dark:hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    <GroupIcon className="w-3.5 h-3.5 shrink-0 text-white/60" strokeWidth={1.75} />
+                    <GroupIcon className="w-3.5 h-3.5 shrink-0 text-[#5B6474] dark:text-white/60" strokeWidth={1.75} />
                     <span className="truncate whitespace-nowrap">{group.label}</span>
                   </span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 shrink-0 text-white/50 transition-transform duration-200 ${
+                    className={`w-3.5 h-3.5 shrink-0 text-[#5B6474] dark:text-white/50 transition-transform duration-200 ${
                       isOpen ? 'rotate-0' : '-rotate-90'
                     }`}
                   />
@@ -274,27 +274,27 @@ export default function Sidebar({
                             onClick={() => handleNavigate(child.path)}
                             className={`dash-btn-flat relative w-full flex items-center justify-between px-2.5 min-h-[44px] md:min-h-[36px] rounded-[6px] text-[13px] transition-colors active:scale-[0.98] ${
                               active
-                                ? 'text-[#14213D] font-semibold'
-                                : 'text-white/80 hover:text-white hover:bg-white/10 font-normal'
+                                ? 'text-[#2454D6] dark:text-[#93C5FD] font-semibold'
+                                : 'text-[#18202F] dark:text-white/80 hover:bg-[#F3F4F6] dark:hover:bg-white/10 font-normal'
                             }`}
                           >
                             {active && (
                               <motion.span
                                 layoutId={isMobileDrawer ? 'mobile-sidebar-active' : 'desktop-sidebar-active'}
                                 transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                                className="absolute inset-0 rounded-[6px] bg-white z-0"
+                                className="absolute inset-0 rounded-[6px] bg-[#EEF3FF] dark:bg-[#1E2B48] z-0"
                               />
                             )}
                             <span className="flex items-center gap-2.5 min-w-0 relative z-10">
-                              <ChildIcon className={`w-4 h-4 shrink-0 ${active ? 'text-[#14213D]' : 'text-white/70'}`} strokeWidth={1.75} />
+                              <ChildIcon className={`w-4 h-4 shrink-0 ${active ? 'text-[#2454D6] dark:text-[#93C5FD]' : 'text-[#5B6474] dark:text-white/70'}`} strokeWidth={1.75} />
                               <span className="truncate">{child.label}</span>
                             </span>
                             {child.badge && (
                               <span
                                 className={`relative z-10 text-[10px] px-1.5 py-0.5 rounded-[4px] font-semibold shrink-0 ${
                                   active
-                                    ? 'bg-[#14213D]/10 text-[#14213D]'
-                                    : 'bg-white/10 text-white/90'
+                                    ? 'bg-[#2454D6]/10 text-[#2454D6] dark:bg-[#93C5FD]/15 dark:text-[#93C5FD]'
+                                    : 'bg-[#F3F4F6] text-[#5B6474] dark:bg-white/10 dark:text-white/90'
                                 }`}
                               >
                                 {child.badge}
@@ -312,9 +312,9 @@ export default function Sidebar({
         </div>
 
         {/* Bottom Footer: Online status + Collapse toggle */}
-        <div className={`px-3 py-2.5 border-t border-white/10 flex items-center ${isCollapsedMode ? 'justify-center flex-col gap-2' : 'justify-between'} shrink-0`}>
-          <div className="flex items-center gap-2 text-[12px] font-medium text-white/85" title="Online">
-            <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
+        <div className={`px-3 py-2.5 border-t border-[#E5E7EB] dark:border-white/10 flex items-center ${isCollapsedMode ? 'justify-center flex-col gap-2' : 'justify-between'} shrink-0`}>
+          <div className="flex items-center gap-2 text-[12px] font-medium text-[#18202F] dark:text-white/85" title="Online">
+            <span className="w-2 h-2 rounded-full bg-[#0F7B4F] dark:bg-[#10B981] shrink-0" />
             {!isCollapsedMode && <span>Online</span>}
           </div>
 
@@ -324,7 +324,7 @@ export default function Sidebar({
               onClick={onToggleCollapse}
               title={isCollapsedMode ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-label={isCollapsedMode ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="dash-btn-flat p-1.5 rounded-[6px] text-white/70 hover:text-white hover:bg-white/10 transition"
+              className="dash-btn-flat p-1.5 rounded-[6px] text-[#5B6474] dark:text-white/70 hover:text-[#18202F] dark:hover:text-white hover:bg-[#F3F4F6] dark:hover:bg-white/10 transition"
             >
               {isCollapsedMode ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
             </button>
@@ -338,7 +338,7 @@ export default function Sidebar({
     <>
       {/* Desktop / Tablet Sidebar (md+) */}
       <aside
-        className={`dash-sidebar dash-shell hidden md:flex flex-col bg-[#14213D] dark:bg-[#0D1528] text-white border-r border-white/10 h-[calc(100dvh-56px)] sticky top-[56px] shrink-0 transition-[width] duration-200 select-none ${
+        className={`dash-sidebar dash-shell hidden md:flex flex-col bg-white dark:bg-[#0D1528] text-[#18202F] dark:text-white border-r border-[#E5E7EB] dark:border-[#25324D] h-[calc(100dvh-56px)] sticky top-[56px] shrink-0 transition-[width] duration-200 select-none ${
           collapsed ? 'w-[64px]' : 'w-[240px]'
         }`}
       >
@@ -354,7 +354,7 @@ export default function Sidebar({
             onClick={onCloseMobile}
           />
           {/* Drawer Panel */}
-          <aside className="dash-sidebar dash-shell relative z-10 w-[264px] max-w-[85vw] h-[100dvh] bg-[#14213D] dark:bg-[#0D1528] text-white shadow-2xl flex flex-col animate-in slide-in-from-left duration-200">
+          <aside className="dash-sidebar dash-shell relative z-10 w-[264px] max-w-[85vw] h-[100dvh] bg-white dark:bg-[#0D1528] text-[#18202F] dark:text-white shadow-2xl flex flex-col animate-in slide-in-from-left duration-200">
             {renderNavContent(false, true)}
           </aside>
         </div>

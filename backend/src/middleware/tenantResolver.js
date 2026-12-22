@@ -21,14 +21,15 @@ function resolveCodeFromHost(rawHost) {
 export function tenantResolver(req, res, next) {
   let customerCode = '';
 
-  // 1. Explicit request headers
-  const headerCode = req.headers['x-customer-code'] ||
+  // 1. Explicit request headers (ignore placeholder 'default'/'undefined'/'null' so JWT/host can still resolve)
+  const rawHeaderCode = req.headers['x-customer-code'] ||
     req.headers['x-customer-id'] ||
     req.headers['x-tenant-code'] ||
     req.headers['x-tenant-id'] ||
     req.headers['x-client-id'];
-  if (headerCode) {
-    customerCode = String(headerCode).trim().toLowerCase();
+  const cleanHeader = String(rawHeaderCode || '').trim().toLowerCase();
+  if (cleanHeader && cleanHeader !== 'default' && cleanHeader !== 'undefined' && cleanHeader !== 'null') {
+    customerCode = cleanHeader;
   }
 
   // 2. Request body (for login/registration calls where header might not be set yet)

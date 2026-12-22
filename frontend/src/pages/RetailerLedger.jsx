@@ -4,13 +4,9 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
-  Store,
   CalendarClock,
-  AlertTriangle,
   History,
   X,
-  Phone,
-  MapPin,
   IndianRupee,
   UserCheck,
   Clock,
@@ -29,13 +25,9 @@ export default function RetailerLedger() {
   const { user } = useAuth();
   const { showToast } = useToast();
 
-  const [retailers, setRetailers] = useState([]);
-  const [weeklyDues, setWeeklyDues] = useState([]);
-  const [selectedRetailerId, setSelectedRetailerId] = useState(paramRetailerId || '');
-  const [ledgerData, setLedgerData] = useState({ retailer: null, ledger: [], emiPlans: [] });
-  const [loadingList, setLoadingList] = useState(true);
-  const [loadingLedger, setLoadingLedger] = useState(false);
-  const [ledgerTab, setLedgerTab] = useState('EMI'); // 'EMI' | 'LEDGER'
+  const [ledgerData, setLedgerData] = useState({ ledger: [], emiPlans: [] });
+  const [loadingLedger, setLoadingLedger] = useState(true);
+  const [ledgerTab, setLedgerTab] = useState('LEDGER'); // 'LEDGER' | 'EMI'
 
   // Update EMI Payment Modal
   const [payingPlan, setPayingPlan] = useState(null);
@@ -49,70 +41,27 @@ export default function RetailerLedger() {
   });
   const [savingPayment, setSavingPayment] = useState(false);
 
-  const loadInitialData = async () => {
-    setLoadingList(true);
-    try {
-      const [retRes, dueRes] = await Promise.all([
-        axios.get('/api/retailers'),
-        axios.get('/api/retailers/due-this-week')
-      ]);
-      const list = retRes.data?.retailers || [];
-      setRetailers(list);
-      setWeeklyDues(dueRes.data?.dues || []);
-
-      if (!paramRetailerId && list.length > 0 && !selectedRetailerId) {
-        const firstWithDue = list.find((r) => r.balanceDue > 0) || list[0];
-        setSelectedRetailerId(firstWithDue._id);
-      }
-    } catch {
-      showToast('Error loading retailers list', 'error');
-    } finally {
-      setLoadingList(false);
-    }
-  };
-
-  // Load retailers & dues once on mount
-  useEffect(() => {
-    loadInitialData();
-  }, []);
-
-  // Sync URL param changes
-  useEffect(() => {
-    if (paramRetailerId && paramRetailerId !== selectedRetailerId) {
-      setSelectedRetailerId(paramRetailerId);
-    }
-  }, [paramRetailerId]);
-
-  const fetchLedgerForRetailer = async (retId) => {
-    if (!retId) {
-      setLedgerData({ retailer: null, ledger: [], emiPlans: [] });
-      return;
-    }
+  const fetchLedger = async () => {
     setLoadingLedger(true);
     try {
-      const res = await axios.get(`/api/retailers/${retId}/ledger`);
-      setLedgerData(res.data || { retailer: null, ledger: [], emiPlans: [] });
+      const endpoint = paramRetailerId
+        ? `/api/retailers/${paramRetailerId}/ledger`
+        : '/api/retailers/ledger/all';
+      const res = await axios.get(endpoint);
+      setLedgerData({
+        ledger: res.data?.ledger || [],
+        emiPlans: res.data?.emiPlans || []
+      });
     } catch {
-      showToast('Error loading retailer payment ledger', 'error');
+      showToast('Error loading payment ledger', 'error');
     } finally {
       setLoadingLedger(false);
     }
   };
 
   useEffect(() => {
-    if (selectedRetailerId) {
-      fetchLedgerForRetailer(selectedRetailerId);
-    }
-  }, [selectedRetailerId]);
-
-  const handleSelectRetailer = (retId) => {
-    setSelectedRetailerId(retId);
-    if (retId) {
-      navigate(`/retailer-ledger/${retId}`, { replace: true });
-    } else {
-      navigate('/retailer-ledger', { replace: true });
-    }
-  };
+    fetchLedger();
+  }, [paramRetailerId]);
 
   const openPayModal = (plan) => {
     const suggested = Math.min(plan.remainingAmount, plan.installmentAmount || plan.remainingAmount);
@@ -152,8 +101,7 @@ export default function RetailerLedger() {
       });
       showToast(`EMI payment of ₹${amt.toFixed(2)} recorded`, 'success');
       setPayingPlan(null);
-      await fetchLedgerForRetailer(selectedRetailerId);
-      await loadInitialData();
+      await fetchLedger();
       window.dispatchEvent(new Event('retailer-dues-updated'));
     } catch (err) {
       showToast(err.response?.data?.message || 'Error updating EMI payment', 'error');
@@ -168,9 +116,9 @@ export default function RetailerLedger() {
 
   return (
     <div className="space-y-4 pb-16 md:pb-6">
-      {/* Header Bar */}
-      <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#EAECEF] flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
+      {/* Header Bar (No Retailer Name Displayed) */}
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#EAECEF] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => navigate('/retailers')}
@@ -182,348 +130,259 @@ export default function RetailerLedger() {
           <div>
             <h1 className="text-[16px] sm:text-[18px] font-semibold text-[#111827] flex items-center gap-2">
               <CalendarClock className="w-5 h-5 text-[#5B5CE6]" strokeWidth={1.75} />
-              Retailer Payment &amp; EMI Ledger
+              Payment &amp; EMI Ledger
             </h1>
             <p className="text-[12px] text-[#6B7280] mt-0.5">
-              Track EMI installment schedules, record payments with collector name &amp; timestamp, and review full account history
+              Billing history, EMI installment schedules, and payment update logs
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <select
-            value={selectedRetailerId}
-            onChange={(e) => handleSelectRetailer(e.target.value)}
-            disabled={loadingList}
-            className="input-saas min-w-[230px] font-medium"
-          >
-            <option value="">-- Select Retailer --</option>
-            {retailers.map((r) => (
-              <option key={r._id} value={r._id}>
-                {r.businessName ? `${r.businessName} (${r.name})` : r.name}
-                {r.balanceDue > 0 ? ` — Due: ₹${Number(r.balanceDue).toFixed(2)}` : ''}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => { loadInitialData(); if (selectedRetailerId) fetchLedgerForRetailer(selectedRetailerId); }}
-            className="btn-secondary !px-2.5"
-            title="Refresh Ledger"
-          >
-            <RefreshCw className={`w-4 h-4 ${loadingLedger ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={fetchLedger}
+          className="btn-secondary !px-2.5"
+          title="Refresh Ledger"
+        >
+          <RefreshCw className={`w-4 h-4 ${loadingLedger ? 'animate-spin' : ''}`} />
+        </button>
       </div>
 
-      {/* Weekly Due Owner Alert Strip */}
-      {weeklyDues.length > 0 && (
-        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3.5 space-y-2">
-          <div className="text-[12px] font-semibold text-[#92400E] flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4 text-[#D97706]" />
-            <span>Owner Alert: {weeklyDues.length} Retailer EMI Due{weeklyDues.length > 1 ? 's' : ''} This Week / Overdue</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {weeklyDues.map((due) => (
-              <button
-                key={due.planId}
-                type="button"
-                onClick={() => handleSelectRetailer(due.retailerId)}
-                className={`px-3 py-1.5 rounded-lg border text-left text-xs flex items-center gap-2 transition ${
-                  String(due.retailerId) === String(selectedRetailerId)
-                    ? 'bg-white border-[#D97706] shadow-2xs'
-                    : 'bg-white/80 border-[#FDE68A] hover:bg-white'
-                }`}
-              >
-                <span className="font-medium text-[#111827]">{due.businessName || due.retailerName}</span>
-                <span className="text-[#6B7280] tabular-nums">
-                  ₹{Number(due.installmentAmount || 0).toFixed(2)} • {new Date(due.nextDueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
-                </span>
-                <span className={due.urgency === 'overdue' ? 'pill-rose' : 'pill-amber'}>
-                  {due.urgency === 'overdue' ? 'Overdue' : 'Due Soon'}
-                </span>
-              </button>
-            ))}
-          </div>
+      {/* Ledger & EMI History Card */}
+      <div className="bg-white rounded-xl border border-[#EAECEF] p-4 sm:p-5 space-y-4">
+        <div className="inline-flex bg-[#F4F5F7] p-1 rounded-lg">
+          <button
+            type="button"
+            onClick={() => setLedgerTab('LEDGER')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
+              ledgerTab === 'LEDGER' ? 'bg-white text-[#111827] shadow-2xs' : 'text-[#6B7280]'
+            }`}
+          >
+            Ledger History ({ledgerData.ledger?.length || 0})
+          </button>
+          <button
+            type="button"
+            onClick={() => setLedgerTab('EMI')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
+              ledgerTab === 'EMI' ? 'bg-white text-[#111827] shadow-2xs' : 'text-[#6B7280]'
+            }`}
+          >
+            EMI Plans &amp; Payment History ({ledgerData.emiPlans?.length || 0})
+          </button>
         </div>
-      )}
 
-      {/* Selected Retailer Summary Card */}
-      {ledgerData.retailer && (
-        <div className="bg-white p-4 rounded-xl border border-[#EAECEF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center flex-wrap gap-2">
-              <Store className="w-4 h-4 text-[#5B5CE6]" />
-              <span className="text-[15px] font-semibold text-[#111827]">
-                {ledgerData.retailer.businessName || ledgerData.retailer.name}
-              </span>
-              {ledgerData.retailer.businessName && (
-                <span className="pill-indigo">Owner: {ledgerData.retailer.name}</span>
-              )}
-              {ledgerData.retailer.gstin && (
-                <span className="pill-neutral font-mono">GST: {ledgerData.retailer.gstin}</span>
-              )}
-            </div>
-            <div className="text-xs text-[#6B7280] flex flex-wrap items-center gap-3">
-              {ledgerData.retailer.phone && (
-                <span className="flex items-center gap-1 tabular-nums">
-                  <Phone className="w-3.5 h-3.5" /> {ledgerData.retailer.phone}
-                </span>
-              )}
-              {ledgerData.retailer.address && (
-                <span className="flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5" /> {ledgerData.retailer.address}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="text-left sm:text-right shrink-0">
-            <span className="text-[11px] font-medium text-[#6B7280] block">Total EMI Balance Due</span>
-            <span className="text-[22px] font-semibold text-[#DC2626] tabular-nums">
-              ₹{Number(ledgerData.retailer.balanceDue || 0).toFixed(2)}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Segmented Tabs */}
-      {selectedRetailerId && (
-        <div className="bg-white rounded-xl border border-[#EAECEF] p-4 sm:p-5 space-y-4">
-          <div className="inline-flex bg-[#F4F5F7] p-1 rounded-lg">
-            <button
-              type="button"
-              onClick={() => setLedgerTab('EMI')}
-              className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition ${
-                ledgerTab === 'EMI' ? 'bg-white text-[#111827] shadow-2xs font-semibold' : 'text-[#6B7280]'
-              }`}
-            >
-              EMI Plans &amp; Payment History ({ledgerData.emiPlans?.length || 0})
-            </button>
-            <button
-              type="button"
-              onClick={() => setLedgerTab('LEDGER')}
-              className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition ${
-                ledgerTab === 'LEDGER' ? 'bg-white text-[#111827] shadow-2xs font-semibold' : 'text-[#6B7280]'
-              }`}
-            >
-              Full Account Ledger ({ledgerData.ledger?.length || 0})
-            </button>
-          </div>
-
-          {loadingLedger ? (
-            <div className="py-12 text-center text-sm text-[#6B7280]">Loading payment ledger...</div>
-          ) : ledgerTab === 'EMI' ? (
-            ledgerData.emiPlans?.length === 0 ? (
-              <div className="py-12 text-center text-sm text-[#9CA3AF]">
-                No EMI plans recorded for this retailer yet.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {ledgerData.emiPlans.map((plan) => (
-                  <div key={plan._id} className="border border-[#EAECEF] rounded-xl p-4 space-y-3 bg-[#FAFAFC]/50">
-                    {/* Plan Summary Header */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#F0F1F4]">
-                      <div>
-                        <div className="flex items-center flex-wrap gap-2">
-                          <span className="font-semibold text-[14px] text-[#111827] tabular-nums">
-                            Bill {plan.billNo}
-                          </span>
+        {loadingLedger ? (
+          <div className="py-12 text-center text-sm text-[#6B7280]">Loading payment ledger...</div>
+        ) : ledgerTab === 'LEDGER' ? (
+          <div className="border border-[#EAECEF] rounded-xl overflow-hidden overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[12px]">
+              <thead>
+                <tr className="bg-[#FAFAFC] border-b border-[#F0F1F4] text-[#6B7280] font-semibold">
+                  <th className="py-2.5 px-3">Date &amp; Time</th>
+                  <th className="py-2.5 px-3">Particulars</th>
+                  <th className="py-2.5 px-3">User</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3 text-right">Debit</th>
+                  <th className="py-2.5 px-3 text-right">Credit</th>
+                  <th className="py-2.5 px-3 text-right">Balance</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F3F4F6] tabular-nums">
+                {ledgerData.ledger?.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-10 text-center text-[#9CA3AF]">
+                      No billing history yet. Ledger entries appear here after billing.
+                    </td>
+                  </tr>
+                ) : (
+                  ledgerData.ledger.map((e) => (
+                    <tr key={e._id} className="hover:bg-[#FAFAFC]">
+                      <td className="py-2.5 px-3 text-[#6B7280]">
+                        {new Date(e.date).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </td>
+                      <td className="py-2.5 px-3 font-medium text-[#111827]">{e.particulars}</td>
+                      <td className="py-2.5 px-3 text-[#4B5563]">{e.collectedBy || '—'}</td>
+                      <td className="py-2.5 px-3">
+                        {e.status ? (
                           <span className={
-                            plan.status === 'Completed'
+                            e.status === 'Completed' || e.status === 'Paid'
                               ? 'pill-green'
-                              : plan.status === 'Overdue'
+                              : e.status === 'Overdue'
                               ? 'pill-rose'
                               : 'pill-indigo'
                           }>
-                            {plan.status}
+                            {e.status}
                           </span>
-                          <span className="pill-neutral capitalize">{plan.frequency}</span>
-                        </div>
-                        <p className="text-[11px] text-[#6B7280] mt-1 tabular-nums">
-                          Total Bill: ₹{plan.totalBillAmount.toFixed(2)} • Down Pay: ₹{plan.downPayment.toFixed(2)} • EMI Principal: ₹{plan.emiPrincipal.toFixed(2)}
-                        </p>
-                      </div>
+                        ) : '—'}
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-[#DC2626]">
+                        {e.debit > 0 ? `₹${e.debit.toFixed(2)}` : '—'}
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-[#059669]">
+                        {e.credit > 0 ? `₹${e.credit.toFixed(2)}` : '—'}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-semibold text-[#111827]">
+                        ₹{Number(e.balance || 0).toFixed(2)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : ledgerData.emiPlans?.length === 0 ? (
+          <div className="py-12 text-center text-sm text-[#9CA3AF]">
+            No EMI plans recorded after billing yet.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {ledgerData.emiPlans.map((plan) => (
+              <div key={plan._id} className="border border-[#EAECEF] rounded-xl p-4 space-y-3 bg-[#FAFAFC]/50">
+                {/* Plan Summary Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#F0F1F4]">
+                  <div>
+                    <div className="flex items-center flex-wrap gap-2">
+                      <span className="font-semibold text-[14px] text-[#111827] tabular-nums">
+                        Bill {plan.billNo}
+                      </span>
+                      <span className={
+                        plan.status === 'Completed'
+                          ? 'pill-green'
+                          : plan.status === 'Overdue'
+                          ? 'pill-rose'
+                          : 'pill-indigo'
+                      }>
+                        {plan.status}
+                      </span>
+                      <span className="pill-neutral capitalize">{plan.frequency}</span>
+                    </div>
+                    <p className="text-[11px] text-[#6B7280] mt-1 tabular-nums">
+                      Total Bill: ₹{plan.totalBillAmount.toFixed(2)} • Down Pay: ₹{plan.downPayment.toFixed(2)} • EMI Principal: ₹{plan.emiPrincipal.toFixed(2)}
+                    </p>
+                  </div>
 
-                      <div className="flex items-center gap-3">
-                        <div className="text-right tabular-nums">
-                          <div className="text-[11px] text-[#6B7280]">Remaining EMI</div>
-                          <div className="text-[16px] font-semibold text-[#DC2626]">
-                            ₹{Number(plan.remainingAmount || 0).toFixed(2)}
+                  <div className="flex items-center gap-3">
+                    <div className="text-right tabular-nums">
+                      <div className="text-[11px] text-[#6B7280]">Remaining EMI</div>
+                      <div className="text-[16px] font-semibold text-[#DC2626]">
+                        ₹{Number(plan.remainingAmount || 0).toFixed(2)}
+                      </div>
+                    </div>
+                    {plan.remainingAmount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openPayModal(plan)}
+                        className="btn-primary !h-[32px]"
+                      >
+                        <IndianRupee className="w-3.5 h-3.5" />
+                        <span>Update Payment</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Installment Schedule Chips */}
+                {plan.installments?.length > 0 && (
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF] mb-1.5">
+                      Installment Schedule ({plan.paidInstallments}/{plan.installmentCount} Paid)
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+                      {plan.installments.map((inst) => (
+                        <div
+                          key={inst.installmentNo}
+                          className={`p-2 rounded-lg border text-[11px] tabular-nums ${
+                            inst.status === 'Paid'
+                              ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                              : inst.status === 'Partial'
+                              ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
+                              : 'bg-white border-[#EAECEF] text-[#374151]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between font-semibold">
+                            <span>#{inst.installmentNo}</span>
+                            <span>{inst.status}</span>
+                          </div>
+                          <div className="mt-0.5">₹{inst.amount.toFixed(2)}</div>
+                          <div className="text-[10px] opacity-80">
+                            Due {new Date(inst.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
                           </div>
                         </div>
-                        {plan.remainingAmount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => openPayModal(plan)}
-                            className="btn-primary !h-[32px]"
-                          >
-                            <IndianRupee className="w-3.5 h-3.5" />
-                            <span>Update Payment</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Installment Schedule Chips */}
-                    {plan.installments?.length > 0 && (
-                      <div>
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF] mb-1.5">
-                          Installment Schedule ({plan.paidInstallments}/{plan.installmentCount} Paid)
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
-                          {plan.installments.map((inst) => (
-                            <div
-                              key={inst.installmentNo}
-                              className={`p-2 rounded-lg border text-[11px] tabular-nums ${
-                                inst.status === 'Paid'
-                                  ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
-                                  : inst.status === 'Partial'
-                                  ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
-                                  : 'bg-white border-[#EAECEF] text-[#374151]'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between font-semibold">
-                                <span>#{inst.installmentNo}</span>
-                                <span>{inst.status}</span>
-                              </div>
-                              <div className="mt-0.5">₹{inst.amount.toFixed(2)}</div>
-                              <div className="text-[10px] opacity-80">
-                                Due {new Date(inst.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Exact Payment History */}
-                    <div>
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF] mb-1.5 flex items-center gap-1.5">
-                        <History className="w-3.5 h-3.5" />
-                        Payment Update History
-                      </div>
-                      {(!plan.paymentHistory || plan.paymentHistory.length === 0) ? (
-                        <p className="text-xs text-[#9CA3AF] py-2">No EMI payments recorded yet.</p>
-                      ) : (
-                        <div className="bg-white border border-[#EAECEF] rounded-lg overflow-hidden overflow-x-auto">
-                          <table className="w-full text-left border-collapse text-[12px]">
-                            <thead>
-                              <tr className="bg-[#FAFAFC] border-b border-[#F0F1F4] text-[#6B7280] font-medium">
-                                <th className="py-2 px-3">Date &amp; Time</th>
-                                <th className="py-2 px-3">Collected By (User)</th>
-                                <th className="py-2 px-3">Mode</th>
-                                <th className="py-2 px-3 text-right">Paid</th>
-                                <th className="py-2 px-3 text-right">Remaining</th>
-                                <th className="py-2 px-3 text-right">Status</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#F3F4F6] tabular-nums">
-                              {[...plan.paymentHistory].reverse().map((h, i) => (
-                                <tr key={h._id || i}>
-                                  <td className="py-2 px-3 text-[#374151]">
-                                    {new Date(h.paidAt).toLocaleString('en-IN', {
-                                      day: '2-digit',
-                                      month: 'short',
-                                      year: 'numeric',
-                                      hour: '2-digit',
-                                      minute: '2-digit'
-                                    })}
-                                  </td>
-                                  <td className="py-2 px-3 font-medium text-[#111827]">{h.collectedBy}</td>
-                                  <td className="py-2 px-3 text-[#6B7280]">{h.mode}</td>
-                                  <td className="py-2 px-3 text-right font-semibold text-[#059669]">
-                                    ₹{Number(h.amount || 0).toFixed(2)}
-                                  </td>
-                                  <td className="py-2 px-3 text-right font-semibold text-[#111827]">
-                                    ₹{Number(h.remainingAmount || 0).toFixed(2)}
-                                  </td>
-                                  <td className="py-2 px-3 text-right">
-                                    <span className={
-                                      h.status === 'Completed' || h.status === 'Paid'
-                                        ? 'pill-green'
-                                        : h.status === 'Overdue'
-                                        ? 'pill-rose'
-                                        : 'pill-indigo'
-                                    }>
-                                      {h.status}
-                                    </span>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
+                      ))}
                     </div>
                   </div>
-                ))}
-              </div>
-            )
-          ) : (
-            <div className="border border-[#EAECEF] rounded-xl overflow-hidden overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[12px]">
-                <thead>
-                  <tr className="bg-[#FAFAFC] border-b border-[#F0F1F4] text-[#6B7280] font-medium">
-                    <th className="py-2.5 px-3">Date &amp; Time</th>
-                    <th className="py-2.5 px-3">Particulars</th>
-                    <th className="py-2.5 px-3">User</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3 text-right">Debit</th>
-                    <th className="py-2.5 px-3 text-right">Credit</th>
-                    <th className="py-2.5 px-3 text-right">Balance</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F3F4F6] tabular-nums">
-                  {ledgerData.ledger?.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-8 text-center text-[#9CA3AF]">No ledger entries yet.</td>
-                    </tr>
+                )}
+
+                {/* Exact Payment History */}
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF] mb-1.5 flex items-center gap-1.5">
+                    <History className="w-3.5 h-3.5" />
+                    Payment Update History
+                  </div>
+                  {(!plan.paymentHistory || plan.paymentHistory.length === 0) ? (
+                    <p className="text-xs text-[#9CA3AF] py-2">No EMI payments recorded yet.</p>
                   ) : (
-                    ledgerData.ledger.map((e) => (
-                      <tr key={e._id}>
-                        <td className="py-2.5 px-3 text-[#6B7280]">
-                          {new Date(e.date).toLocaleString('en-IN', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}
-                        </td>
-                        <td className="py-2.5 px-3 font-medium text-[#111827]">{e.particulars}</td>
-                        <td className="py-2.5 px-3 text-[#4B5563]">{e.collectedBy || '—'}</td>
-                        <td className="py-2.5 px-3">
-                          {e.status ? (
-                            <span className={
-                              e.status === 'Completed' || e.status === 'Paid'
-                                ? 'pill-green'
-                                : e.status === 'Overdue'
-                                ? 'pill-rose'
-                                : 'pill-indigo'
-                            }>
-                              {e.status}
-                            </span>
-                          ) : '—'}
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-[#DC2626]">
-                          {e.debit > 0 ? `₹${e.debit.toFixed(2)}` : '—'}
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-[#059669]">
-                          {e.credit > 0 ? `₹${e.credit.toFixed(2)}` : '—'}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-semibold text-[#111827]">
-                          ₹{Number(e.balance || 0).toFixed(2)}
-                        </td>
-                      </tr>
-                    ))
+                    <div className="bg-white border border-[#EAECEF] rounded-lg overflow-hidden overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-[12px]">
+                        <thead>
+                          <tr className="bg-[#FAFAFC] border-b border-[#F0F1F4] text-[#6B7280] font-semibold">
+                            <th className="py-2 px-3">Date &amp; Time</th>
+                            <th className="py-2 px-3">Collected By (User)</th>
+                            <th className="py-2 px-3">Mode</th>
+                            <th className="py-2 px-3 text-right">Paid</th>
+                            <th className="py-2 px-3 text-right">Remaining</th>
+                            <th className="py-2 px-3 text-right">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#F3F4F6] tabular-nums">
+                          {[...plan.paymentHistory].reverse().map((h, i) => (
+                            <tr key={h._id || i}>
+                              <td className="py-2 px-3 text-[#374151]">
+                                {new Date(h.paidAt).toLocaleString('en-IN', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                              </td>
+                              <td className="py-2 px-3 font-medium text-[#111827]">{h.collectedBy}</td>
+                              <td className="py-2 px-3 text-[#6B7280]">{h.mode}</td>
+                              <td className="py-2 px-3 text-right font-semibold text-[#059669]">
+                                ₹{Number(h.amount || 0).toFixed(2)}
+                              </td>
+                              <td className="py-2 px-3 text-right font-semibold text-[#111827]">
+                                ₹{Number(h.remainingAmount || 0).toFixed(2)}
+                              </td>
+                              <td className="py-2 px-3 text-right">
+                                <span className={
+                                  h.status === 'Completed' || h.status === 'Paid'
+                                    ? 'pill-green'
+                                    : h.status === 'Overdue'
+                                    ? 'pill-rose'
+                                    : 'pill-indigo'
+                                }>
+                                  {h.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Update EMI Payment Modal */}
       {payingPlan && (

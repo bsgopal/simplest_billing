@@ -124,6 +124,20 @@ router.get('/due-this-week', protect, async (req, res) => {
   }
 });
 
+// Get all retailer ledger & EMI plans across all retailers (for standalone /retailer-ledger view)
+router.get('/ledger/all', protect, async (req, res) => {
+  try {
+    const models = getTenantDb(req.customerCode);
+    const [ledger, emiPlans] = await Promise.all([
+      models.RetailerLedger.find({}).sort({ date: -1 }),
+      models.RetailerEmiPlan.find({}).sort({ createdAt: -1 })
+    ]);
+    res.json({ ledger, emiPlans });
+  } catch (error) {
+    res.status(500).json({ message: 'Error fetching retailer ledger', error: error.message });
+  }
+});
+
 // Get full retailer ledger & EMI plans
 router.get('/:id/ledger', protect, async (req, res) => {
   try {

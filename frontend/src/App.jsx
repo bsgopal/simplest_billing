@@ -34,10 +34,15 @@ function ProtectedLayout() {
   const location = useLocation();
   const isDashboard = location.pathname === '/';
   const isBilling = location.pathname === '/billing';
+  const isBills = location.pathname === '/bills';
+  const isDayClose = location.pathname === '/day-close';
+  const isCustomers = location.pathname === '/customers';
+  const isRetailers = location.pathname === '/retailers';
   const isProducts = location.pathname === '/items';
   const isCategories = location.pathname === '/categories';
   const isStock = location.pathname === '/stock';
-  const useDashShell = isDashboard || isProducts || isCategories || isStock || isBilling;
+  const isFullHeightWorkspace = isStock || isBilling || isBills || isCustomers || isRetailers;
+  const useDashShell = isDashboard || isProducts || isCategories || isStock || isBilling || isBills || isDayClose || isCustomers || isRetailers;
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -88,7 +93,7 @@ function ProtectedLayout() {
   return (
     <div
       className={`min-h-[100dvh] flex flex-col ${
-        isStock || isBilling
+        isFullHeightWorkspace
           ? 'dash-page-bg dash-shell lg:h-[100dvh] lg:overflow-hidden'
           : useDashShell
           ? 'dash-page-bg dash-shell [@media(min-width:1280px)_and_(min-height:700px)]:h-[100dvh] [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden'
@@ -108,7 +113,7 @@ function ProtectedLayout() {
         />
         <main
           className={
-            isStock || isBilling
+            isFullHeightWorkspace
               ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto lg:overflow-hidden'
               : useDashShell
               ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden'

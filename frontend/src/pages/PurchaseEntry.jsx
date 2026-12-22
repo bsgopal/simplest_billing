@@ -51,15 +51,17 @@ export default function PurchaseEntry() {
     const item = items.find(i => i._id === selectedItemId);
     const updated = [...purchaseItems];
     if (item) {
+      const cost = item.purchasePrice ?? item.costPrice ?? 0;
+      const sell = item.sellingPrice ?? item.sellPrice ?? 0;
       updated[index] = {
         ...updated[index],
         itemId: item._id,
         itemName: item.name,
         unit: item.unit || 'PCS',
-        costPrice: item.costPrice || 0,
-        sellPrice: item.sellPrice || 0,
-        gstRate: item.gstRate || 0,
-        total: (updated[index].quantity || 1) * (item.costPrice || 0)
+        costPrice: cost,
+        sellPrice: sell,
+        gstRate: item.gstPercent ?? item.gstRate ?? 0,
+        total: (updated[index].quantity || 1) * cost
       };
     } else {
       updated[index] = {
@@ -136,153 +138,156 @@ export default function PurchaseEntry() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+    <div className="space-y-4 pb-16 md:pb-6">
       {/* Header */}
-      <div className="flex items-center justify-between bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-xl border border-[#B2E0E8]">
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => navigate(-1)}
-            className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 hover:text-slate-900 transition"
+            className="p-2 rounded-lg border border-[#B2E0E8] text-[#143A45] hover:bg-[#E1F5F8] transition shrink-0"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-2xl font-black text-slate-900 flex items-center gap-2">
-              <ShoppingBag className="w-6 h-6 text-brand-600" />
+            <h1 className="text-[16px] sm:text-[18px] font-semibold text-[#071921] flex items-center gap-2">
+              <ShoppingBag className="w-5 h-5 text-[#0891B2]" strokeWidth={1.75} />
               New Purchase Entry
             </h1>
-            <p className="text-sm text-slate-500">Record stock received from suppliers to update inventory &amp; prices</p>
+            <p className="text-[12px] text-[#143A45] mt-0.5">
+              Record stock received from suppliers to update inventory &amp; prices
+            </p>
           </div>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-4">
         {/* Top Info Grid */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white p-4 rounded-xl border border-[#B2E0E8] grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Select Supplier *</label>
-            <div className="relative">
-              <select
-                required
-                value={supplierId}
-                onChange={(e) => setSupplierId(e.target.value)}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-bold focus:outline-none focus:border-brand-500 focus:bg-white appearance-none"
-              >
-                <option value="">-- Choose Supplier --</option>
-                {suppliers.map(s => (
-                  <option key={s._id} value={s._id}>
-                    {s.name} {s.companyName ? `(${s.companyName})` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <label className="block text-xs font-semibold text-[#143A45] mb-1">Select Supplier *</label>
+            <select
+              required
+              value={supplierId}
+              onChange={(e) => setSupplierId(e.target.value)}
+              className="input-saas w-full font-semibold"
+            >
+              <option value="">-- Choose Supplier --</option>
+              {suppliers.map(s => (
+                <option key={s._id} value={s._id}>
+                  {s.name} {s.companyName ? `(${s.companyName})` : ''}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Supplier Invoice / Bill No.</label>
+            <label className="block text-xs font-semibold text-[#143A45] mb-1">Supplier Invoice / Bill No.</label>
             <input
               type="text"
               value={invoiceNumber}
               onChange={(e) => setInvoiceNumber(e.target.value)}
               placeholder="e.g. INV-9812"
-              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white"
+              className="input-saas w-full"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Purchase Date</label>
+            <label className="block text-xs font-semibold text-[#143A45] mb-1">Purchase Date</label>
             <input
               type="date"
               value={purchaseDate}
               onChange={(e) => setPurchaseDate(e.target.value)}
-              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-brand-500 focus:bg-white"
+              className="input-saas w-full"
             />
           </div>
         </div>
 
         {/* Purchase Items Table */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-black text-slate-900">Stock Items</h2>
+        <div className="bg-white rounded-xl border border-[#B2E0E8] overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#D5EFF4] flex justify-between items-center">
+            <h2 className="text-[14px] font-semibold text-[#071921]">
+              Stock Items ({purchaseItems.length})
+            </h2>
             <button
               type="button"
               onClick={addRow}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-300 rounded-xl text-sm font-bold transition"
+              className="btn-secondary !h-[32px] !text-[12px]"
             >
-              <Plus className="w-4 h-4" />
-              Add Item Row
+              <Plus className="w-3.5 h-3.5 text-[#0891B2]" />
+              <span>Add Item Row</span>
             </button>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
+            <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500 text-xs uppercase font-extrabold bg-slate-50/70">
-                  <th className="py-3 px-3">Item</th>
-                  <th className="py-3 px-3 w-28">Quantity</th>
-                  <th className="py-3 px-3 w-32">Cost Price (₹)</th>
-                  <th className="py-3 px-3 w-32">New Sell (₹)</th>
-                  <th className="py-3 px-3 w-32 text-right">Row Total</th>
-                  <th className="py-3 px-3 w-12"></th>
+                <tr className="border-b border-[#D5EFF4] text-[#143A45] text-[12px] font-semibold bg-[#ECF9FB]">
+                  <th className="py-2.5 px-3 min-w-[240px]">Item</th>
+                  <th className="py-2.5 px-3 w-28 text-center">Qty</th>
+                  <th className="py-2.5 px-3 w-32 text-center">Cost Price (₹)</th>
+                  <th className="py-2.5 px-3 w-32 text-center">New Sell (₹)</th>
+                  <th className="py-2.5 px-3 w-32 text-right">Row Total</th>
+                  <th className="py-2.5 px-2 w-10"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E4F4F7]">
                 {purchaseItems.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/80">
-                    <td className="py-2.5 px-3">
+                  <tr key={idx} className="hover:bg-[#F2FBFD]">
+                    <td className="py-2 px-3">
                       <select
                         required
                         value={row.itemId}
                         onChange={(e) => handleItemSelect(idx, e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 text-sm focus:outline-none focus:border-brand-500 focus:bg-white font-medium"
+                        className="input-saas w-full !h-[34px] font-medium"
                       >
                         <option value="">-- Select Item --</option>
                         {items.map(it => (
                           <option key={it._id} value={it._id}>
-                            {it.name} ({it.unit}) - Curr: ₹{it.sellPrice}
+                            {it.name} ({it.unit}) — Sell: ₹{it.sellingPrice ?? it.sellPrice ?? 0}
                           </option>
                         ))}
                       </select>
                     </td>
-                    <td className="py-2.5 px-3">
+                    <td className="py-2 px-3">
                       <input
                         type="number"
                         min="0.01"
                         step="any"
                         value={row.quantity}
                         onChange={(e) => handleRowChange(idx, 'quantity', e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-mono text-center focus:outline-none focus:border-brand-500 focus:bg-white font-bold"
+                        className="input-saas w-full !h-[34px] font-mono text-center font-semibold tabular-nums"
                       />
                     </td>
-                    <td className="py-2.5 px-3">
+                    <td className="py-2 px-3">
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={row.costPrice}
                         onChange={(e) => handleRowChange(idx, 'costPrice', e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-mono text-center focus:outline-none focus:border-brand-500 focus:bg-white"
+                        className="input-saas w-full !h-[34px] font-mono text-center tabular-nums"
                       />
                     </td>
-                    <td className="py-2.5 px-3">
+                    <td className="py-2 px-3">
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={row.sellPrice}
                         onChange={(e) => handleRowChange(idx, 'sellPrice', e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-mono text-center focus:outline-none focus:border-brand-500 focus:bg-white font-bold text-brand-700"
+                        className="input-saas w-full !h-[34px] font-mono text-center font-semibold tabular-nums"
                       />
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                    <td className="py-2 px-3 text-right font-mono font-semibold text-[#071921] tabular-nums">
                       ₹{row.total.toFixed(2)}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="py-2 px-2 text-center">
                       <button
                         type="button"
                         onClick={() => removeRow(idx)}
                         disabled={purchaseItems.length === 1}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 disabled:opacity-30 transition"
+                        className="p-1.5 text-[#1F4E5B] hover:text-rose-600 disabled:opacity-30 transition rounded-lg"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -295,26 +300,26 @@ export default function PurchaseEntry() {
         </div>
 
         {/* Totals & Payment Summary */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-2">Remarks / Notes</label>
+        <div className="bg-white p-4 rounded-xl border border-[#B2E0E8] grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+          <div className="md:col-span-6">
+            <label className="block text-xs font-semibold text-[#143A45] mb-1">Remarks / Notes</label>
             <textarea
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Delivery via tempo, driver Mohan..."
-              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white"
+              className="w-full px-3 py-2 bg-white border border-[#8FD0DC] rounded-lg text-[13px] text-[#071921] placeholder:text-[#2B5966] focus:outline-none focus:border-[#0891B2]"
             />
           </div>
 
-          <div className="space-y-3 bg-slate-50/70 p-4 rounded-xl border border-slate-200">
-            <div className="flex justify-between items-center text-slate-700 font-bold">
-              <span>Invoice Total:</span>
-              <span className="text-xl font-black text-slate-900">₹{totalAmount.toFixed(2)}</span>
+          <div className="md:col-span-6 space-y-2.5 bg-[#ECF9FB] p-3.5 rounded-xl border border-[#B2E0E8]">
+            <div className="flex justify-between items-center">
+              <span className="text-xs font-semibold text-[#143A45] uppercase">Invoice Total</span>
+              <span className="text-lg font-bold text-[#071921] tabular-nums">₹{totalAmount.toFixed(2)}</span>
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="text-xs uppercase text-slate-500 font-bold whitespace-nowrap">Amount Paid:</span>
+            <div className="grid grid-cols-2 gap-2.5 items-center">
+              <span className="text-xs font-semibold text-[#143A45] uppercase">Amount Paid (₹)</span>
               <input
                 type="number"
                 step="0.01"
@@ -322,33 +327,30 @@ export default function PurchaseEntry() {
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(e.target.value)}
                 placeholder="0.00"
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono text-right focus:outline-none focus:border-brand-500 font-bold"
+                className="input-saas w-full !h-[34px] font-mono text-right font-semibold tabular-nums"
               />
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs uppercase text-slate-500 font-bold">Mode:</span>
-              <div className="flex gap-2 flex-1">
-                {['CASH', 'UPI', 'CREDIT'].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setPaymentMode(m)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition border ${
-                      paymentMode === m
-                        ? 'bg-brand-500 text-white border-brand-500 font-black'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
+            <div className="grid grid-cols-3 gap-2 pt-0.5">
+              {['CASH', 'UPI', 'CREDIT'].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setPaymentMode(m)}
+                  className={`py-1.5 rounded-lg text-xs font-semibold transition border ${
+                    paymentMode === m
+                      ? 'bg-[#0891B2] text-white border-[#0891B2]'
+                      : 'bg-white text-[#071921] border-[#99D6E0] hover:bg-[#E1F5F8]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
             </div>
 
-            <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
-              <span className="text-sm font-bold text-slate-500">Balance Added to Payable:</span>
-              <span className={`text-base font-bold ${balanceDue > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+            <div className="pt-2 border-t border-[#B2E0E8] flex justify-between items-center text-xs">
+              <span className="font-semibold text-[#143A45]">Balance Added to Payable</span>
+              <span className={`text-sm font-bold tabular-nums ${balanceDue > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
                 ₹{balanceDue.toFixed(2)}
               </span>
             </div>
@@ -356,21 +358,21 @@ export default function PurchaseEntry() {
         </div>
 
         {/* Submit Actions */}
-        <div className="flex justify-end gap-3">
+        <div className="flex justify-end gap-2.5">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition"
+            className="btn-secondary"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="flex items-center gap-2 px-8 py-3 bg-brand-500 hover:bg-brand-600 text-white rounded-xl font-black transition shadow-xs active:scale-98 disabled:opacity-50"
+            className="btn-primary"
           >
-            <Check className="w-5 h-5" />
-            {submitting ? 'Saving...' : 'Confirm & Receive Stock'}
+            <Check className="w-4 h-4" />
+            <span>{submitting ? 'Saving...' : 'Confirm & Receive Stock'}</span>
           </button>
         </div>
       </form>

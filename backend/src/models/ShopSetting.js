@@ -52,6 +52,12 @@ const shopSettingSchema = new mongoose.Schema({
   itemCodeDigits: { type: Number, default: 4 },
   itemCodeAutoGenerate: { type: Boolean, default: true },
 
+  // Purchase Entry Invoice Number Format Settings
+  purchasePrefix: { type: String, default: 'PUR-' },
+  purchaseStartNumber: { type: Number, default: 1001 },
+  purchaseDigits: { type: Number, default: 4 },
+  purchaseAutoGenerate: { type: Boolean, default: true },
+
   // Without-GST / Estimate Billing & Secret Hotkey Security Settings
   withoutGstEnabled: { type: Boolean, default: true },
   withoutGstHotkey: { type: String, default: 'F5' }, // e.g. 'F5', 'Ctrl+F5', 'Alt+F5', 'F8', 'F9'

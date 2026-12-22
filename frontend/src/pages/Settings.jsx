@@ -62,6 +62,12 @@ export default function Settings() {
     itemCodeDigits: 4,
     itemCodeAutoGenerate: true,
 
+    // Purchase entry invoice number format configuration
+    purchasePrefix: 'PUR-',
+    purchaseStartNumber: 1001,
+    purchaseDigits: 4,
+    purchaseAutoGenerate: true,
+
     // Without-GST / Secret Key Configuration
     withoutGstEnabled: true,
     withoutGstHotkey: 'F5',
@@ -160,6 +166,7 @@ export default function Settings() {
   const navTabs = [
     { id: 'SHOP', label: 'Shop & Receipt', icon: Store },
     { id: 'ITEM_CODE', label: 'Item Code & Barcodes', icon: Barcode },
+    { id: 'PURCHASE_CODE', label: 'Purchase Invoice No.', icon: FileText },
     { id: 'WITHOUT_GST', label: 'Without-GST Billing', icon: Lock, adminOnly: true },
     { id: 'PRINTER', label: 'Thermal Printer & Billing', icon: Printer },
     { id: 'LANGUAGE', label: 'Language & Phonetic Typing', icon: Languages },
@@ -167,7 +174,7 @@ export default function Settings() {
   ];
 
   return (
-    <div className="max-w-6xl mx-auto space-y-4 pb-8">
+    <div className="w-full space-y-4 pb-8">
       {/* Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-xl border border-[#EAECEF]">
         <div>
@@ -223,7 +230,7 @@ export default function Settings() {
 
       {/* TAB 1: SHOP & RECEIPT */}
       {activeTab === 'SHOP' && (
-        <form onSubmit={handleSaveSettings} className="bg-white p-6 rounded-2xl border border-[#E5E7EB] space-y-5">
+        <form onSubmit={handleSaveSettings} className="bg-white p-4 sm:p-5 rounded-xl border border-[#E5E7EB] space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#374151] uppercase mb-1">Shop / Store Name</label>
@@ -391,7 +398,7 @@ export default function Settings() {
 
       {/* TAB: ITEM CODE FORMAT & BARCODE GENERATOR */}
       {activeTab === 'ITEM_CODE' && (
-        <form onSubmit={handleSaveSettings} className="bg-white p-6 rounded-2xl border border-[#E5E7EB] space-y-6">
+        <form onSubmit={handleSaveSettings} className="bg-white p-4 sm:p-5 rounded-xl border border-[#E5E7EB] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]">
             <div>
               <h2 className="text-base font-bold text-[#111827] flex items-center gap-2">
@@ -552,9 +559,113 @@ export default function Settings() {
         </form>
       )}
 
+      {/* TAB: PURCHASE INVOICE NUMBER FORMAT */}
+      {activeTab === 'PURCHASE_CODE' && (
+        <form onSubmit={handleSaveSettings} className="bg-white p-4 sm:p-5 rounded-xl border border-[#EAECEF] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB]">
+            <div>
+              <h2 className="text-base font-bold text-[#111827] flex items-center gap-2">
+                <FileText className="w-5 h-5 text-[#5B5CE6]" />
+                Purchase Entry Invoice Number Format
+              </h2>
+              <p className="text-xs text-[#6B7280] mt-1">
+                Configure automatic purchase invoice numbering (like SKU/Item Code format) used when creating new Purchase Entries.
+              </p>
+            </div>
+            <div className="shrink-0">
+              <span className="pill-indigo font-mono">
+                Format: {(settings.purchasePrefix ?? 'PUR-')}{String(settings.purchaseStartNumber || 1001).padStart(Number(settings.purchaseDigits) || 4, '0')}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-[#374151] uppercase mb-1">Purchase Prefix</label>
+              <input
+                type="text"
+                maxLength={10}
+                value={settings.purchasePrefix ?? 'PUR-'}
+                onChange={(e) => setSettings({ ...settings, purchasePrefix: e.target.value.toUpperCase() })}
+                placeholder="e.g. PUR-"
+                className="input-saas w-full font-mono uppercase"
+              />
+              <span className="text-[10px] text-[#6B7280] mt-1 block">Prefix before sequence (e.g. PUR-, PINV-)</span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#374151] uppercase mb-1">Starting Number</label>
+              <input
+                type="number"
+                min={1}
+                value={settings.purchaseStartNumber || 1001}
+                onChange={(e) => setSettings({ ...settings, purchaseStartNumber: parseInt(e.target.value, 10) || 1 })}
+                className="input-saas w-full font-mono"
+              />
+              <span className="text-[10px] text-[#6B7280] mt-1 block">Initial sequence number</span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#374151] uppercase mb-1">Sequence Digits</label>
+              <select
+                value={settings.purchaseDigits || 4}
+                onChange={(e) => setSettings({ ...settings, purchaseDigits: parseInt(e.target.value, 10) || 4 })}
+                className="input-saas w-full font-mono"
+              >
+                <option value={3}>3 Digits (001)</option>
+                <option value={4}>4 Digits (0001 / 1001)</option>
+                <option value={5}>5 Digits (00001)</option>
+                <option value={6}>6 Digits (000001)</option>
+              </select>
+              <span className="text-[10px] text-[#6B7280] mt-1 block">Zero-padding length</span>
+            </div>
+          </div>
+
+          <label className="flex items-center justify-between p-4 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB] cursor-pointer">
+            <div>
+              <div className="font-bold text-[#111827] text-sm">Auto-fill Purchase Invoice Number</div>
+              <div className="text-xs text-[#6B7280]">Automatically populate the next sequential Purchase Invoice No. on the Purchase Entry screen</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.purchaseAutoGenerate !== false}
+              onChange={(e) => setSettings({ ...settings, purchaseAutoGenerate: e.target.checked })}
+              className="w-5 h-5 accent-[#5B5CE6] rounded"
+            />
+          </label>
+
+          <div className="p-4 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB] space-y-2.5">
+            <div className="text-xs font-bold text-[#374151] uppercase tracking-wider flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#5B5CE6]" />
+              Live Purchase Invoice Preview
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[0, 1, 2].map((idx) => {
+                const sampleNum = (parseInt(settings.purchaseStartNumber, 10) || 1001) + idx;
+                const samplePad = String(sampleNum).padStart(Number(settings.purchaseDigits) || 4, '0');
+                const sampleCode = `${(settings.purchasePrefix ?? 'PUR-').toUpperCase()}${samplePad}`;
+                return (
+                  <div key={idx} className="p-3 bg-white rounded-lg border border-[#E5E7EB]">
+                    <div className="text-[11px] text-[#6B7280] font-medium">Purchase #{idx + 1}</div>
+                    <div className="text-base font-mono font-bold text-[#111827] mt-0.5">{sampleCode}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="pt-2 flex justify-end">
+            <button type="submit" disabled={saving} className="btn-primary">
+              <Save className="w-4 h-4" />
+              <span>{saving ? 'Saving...' : 'Save Purchase Number Settings'}</span>
+            </button>
+          </div>
+        </form>
+      )}
+
       {/* TAB: WITHOUT-GST BILLING (ADMIN ONLY) */}
       {activeTab === 'WITHOUT_GST' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {!isAdmin ? (
             <div className="bg-white p-8 rounded-2xl border border-[#E5E7EB] text-center space-y-3">
               <Lock className="w-12 h-12 text-[#D97706] mx-auto" />
@@ -564,7 +675,7 @@ export default function Settings() {
               </p>
             </div>
           ) : (
-            <form onSubmit={handleSaveSettings} className="bg-white p-6 rounded-2xl border border-[#E5E7EB] space-y-6">
+            <form onSubmit={handleSaveSettings} className="bg-white p-4 sm:p-5 rounded-xl border border-[#E5E7EB] space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-amber-500/10 rounded-xl border border-amber-500/30">
                 <div>
                   <h2 className="text-base font-bold text-amber-300 flex items-center gap-2">
@@ -733,7 +844,7 @@ export default function Settings() {
 
       {/* TAB 2: PRINTER & BILLING CONFIG */}
       {activeTab === 'PRINTER' && (
-        <form onSubmit={handleSaveSettings} className="bg-white p-6 rounded-2xl border border-[#E5E7EB] space-y-6">
+        <form onSubmit={handleSaveSettings} className="bg-white p-4 sm:p-5 rounded-xl border border-[#E5E7EB] space-y-4">
           <div>
             <label className="block text-xs font-bold text-[#374151] uppercase mb-3">Thermal Printer Paper Width</label>
             <div className="grid grid-cols-2 gap-4">
@@ -813,7 +924,7 @@ export default function Settings() {
 
       {/* TAB: LANGUAGE & PHONETIC TYPING */}
       {activeTab === 'LANGUAGE' && (
-        <div className="bg-white p-6 rounded-2xl border border-[#E5E7EB] space-y-6">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#E5E7EB] space-y-4">
           <div>
             <h3 className="text-lg font-bold text-[#111827] flex items-center gap-2">
               <Languages className="w-5 h-5 text-[#5B5CE6]" />

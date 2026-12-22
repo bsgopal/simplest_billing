@@ -34,12 +34,16 @@ export default function PurchaseEntry() {
   const fetchInitialData = async () => {
     try {
       setLoading(true);
-      const [suppRes, itemsRes] = await Promise.all([
+      const [suppRes, itemsRes, nextNumRes] = await Promise.all([
         axios.get('/api/suppliers'),
-        axios.get('/api/items')
+        axios.get('/api/items'),
+        axios.get('/api/purchases/next-number').catch(() => ({ data: null }))
       ]);
       setSuppliers(suppRes.data.suppliers || suppRes.data || []);
       setItems(itemsRes.data.items || itemsRes.data || []);
+      if (nextNumRes?.data?.autoGen && nextNumRes.data.purchaseNo) {
+        setInvoiceNumber((prev) => prev || nextNumRes.data.purchaseNo);
+      }
     } catch (err) {
       console.error('Error fetching data:', err);
     } finally {

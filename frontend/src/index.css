@@ -92,6 +92,20 @@ html:not(.dark) main button:not([class*="shadow-none"]) {
   box-shadow: 0 2px 4px rgba(8, 145, 178, 0.1);
 }
 
+/* Dribbble Bento Item & Table Alignment Normalization */
+main table th {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+main table td {
+  vertical-align: middle;
+}
+
+main form .grid > div {
+  min-width: 0;
+}
+
 html:not(.dark) .text-\[\#9CA3AF\],
 html:not(.dark) .text-slate-400 {
   color: #1F4E5B !important;

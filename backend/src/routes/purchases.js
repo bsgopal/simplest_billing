@@ -1,8 +1,33 @@
-﻿import express from 'express';
+import express from 'express';
 import { getTenantDb } from '../config/tenantConnectionManager.js';
 import { protect } from '../middleware/auth.js';
 
 const router = express.Router();
+
+async function computeNextPurchaseNo(models) {
+  const settings = await models.ShopSetting.findOne();
+  const prefix = settings?.purchasePrefix ?? 'PUR-';
+  const startNum = parseInt(settings?.purchaseStartNumber, 10) || 1001;
+  const digits = parseInt(settings?.purchaseDigits, 10) || 4;
+  const autoGen = settings?.purchaseAutoGenerate !== false;
+
+  const lastPurchase = await models.Purchase.findOne().sort({ createdAt: -1 });
+  const lastNum = lastPurchase?.purchaseNo ? parseInt(lastPurchase.purchaseNo.replace(/\D/g, ''), 10) : 0;
+  const count = await models.Purchase.countDocuments();
+  const nextSeq = Math.max(startNum, (lastNum || 0) + 1, startNum + count);
+  const purchaseNo = `${prefix}${String(nextSeq).padStart(digits, '0')}`;
+  return { purchaseNo, autoGen, prefix, nextSeq, digits };
+}
+
+router.get('/next-number', protect, async (req, res) => {
+  try {
+    const models = getTenantDb(req.customerCode);
+    const info = await computeNextPurchaseNo(models);
+    res.json(info);
+  } catch (error) {
+    res.status(500).json({ message: 'Error generating next purchase number', error: error.message });
+  }
+});
 
 router.get('/', protect, async (req, res) => {
   try {
@@ -58,19 +83,17 @@ router.post('/', protect, async (req, res) => {
     const paid = parseFloat(paidNow ?? paidAmount) || 0;
     const balanceDue = Math.max(0, totalAmount - paid);
 
-    const lastPurchase = await models.Purchase.findOne().sort({ createdAt: -1 });
-    const lastNum = lastPurchase?.purchaseNo ? parseInt(lastPurchase.purchaseNo.replace(/\D/g, ''), 10) : 0;
-    const count = await models.Purchase.countDocuments();
-    const nextSeq = Math.max(lastNum || 0, count) + 1;
-    const purchaseNo = `P-${String(nextSeq).padStart(4, '0')}`;
+    const { purchaseNo, autoGen } = await computeNextPurchaseNo(models);
 
     const parsedDate = (purchaseDate || date) ? new Date(purchaseDate || date) : new Date();
+    const rawBillNo = (supplierBillNo ?? invoiceNumber ?? '').trim();
+    const effectiveBillNo = rawBillNo || (autoGen ? purchaseNo : '');
 
     const purchase = await models.Purchase.create({
       purchaseNo,
       supplierId: supplier._id,
       supplierName: supplier.name,
-      supplierBillNo: supplierBillNo ?? invoiceNumber ?? '',
+      supplierBillNo: effectiveBillNo,
       date: isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
       items: processedItems,
       totalAmount,

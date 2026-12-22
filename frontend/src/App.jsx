@@ -33,6 +33,8 @@ function ProtectedLayout() {
   const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
   const isDashboard = location.pathname === '/';
+  const isProducts = location.pathname === '/items';
+  const useDashShell = isDashboard || isProducts;
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -70,7 +72,7 @@ function ProtectedLayout() {
   return (
     <div
       className={`min-h-[100dvh] flex flex-col ${
-        isDashboard
+        useDashShell
           ? 'dash-page-bg dash-shell [@media(min-width:1280px)_and_(min-height:700px)]:h-[100dvh] [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden'
           : 'bg-[#E8F6F8] text-[#071921] font-sans'
       }`}
@@ -88,7 +90,7 @@ function ProtectedLayout() {
         />
         <main
           className={
-            isDashboard
+            useDashShell
               ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden'
               : 'flex-1 p-3 sm:p-5 lg:p-6 pb-16 md:pb-6 overflow-y-auto max-w-7xl mx-auto w-full'
           }
@@ -115,7 +117,7 @@ function ProtectedLayout() {
           </Routes>
         </main>
       </div>
-      {!isDashboard && <BottomNav />}
+      {!useDashShell && <BottomNav />}
     </div>
   );
 }

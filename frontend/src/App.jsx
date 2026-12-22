@@ -35,7 +35,8 @@ function ProtectedLayout() {
   const isDashboard = location.pathname === '/';
   const isProducts = location.pathname === '/items';
   const isCategories = location.pathname === '/categories';
-  const useDashShell = isDashboard || isProducts || isCategories;
+  const isStock = location.pathname === '/stock';
+  const useDashShell = isDashboard || isProducts || isCategories || isStock;
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -43,8 +44,11 @@ function ProtectedLayout() {
   });
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
-  // Sync default rail/collapse behavior across tablet/laptop breakpoints
+  // Sync default rail/collapse behavior across tablet/laptop/stock-inward breakpoints
   useEffect(() => {
+    if (location.pathname === '/stock') {
+      setSidebarCollapsed(true);
+    }
     const handleResize = () => {
       if (window.innerWidth >= 768 && window.innerWidth < 1280) {
         setSidebarCollapsed(true);
@@ -52,7 +56,7 @@ function ProtectedLayout() {
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [location.pathname]);
 
   if (loading) {
     return (
@@ -73,7 +77,9 @@ function ProtectedLayout() {
   return (
     <div
       className={`min-h-[100dvh] flex flex-col ${
-        useDashShell
+        isStock
+          ? 'dash-page-bg dash-shell lg:h-[100dvh] lg:overflow-hidden'
+          : useDashShell
           ? 'dash-page-bg dash-shell [@media(min-width:1280px)_and_(min-height:700px)]:h-[100dvh] [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden'
           : 'bg-[#E8F6F8] text-[#071921] font-sans'
       }`}
@@ -91,7 +97,9 @@ function ProtectedLayout() {
         />
         <main
           className={
-            useDashShell
+            isStock
+              ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto lg:overflow-hidden'
+              : useDashShell
               ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden'
               : 'flex-1 p-3 sm:p-5 lg:p-6 pb-16 md:pb-6 overflow-y-auto max-w-7xl mx-auto w-full'
           }

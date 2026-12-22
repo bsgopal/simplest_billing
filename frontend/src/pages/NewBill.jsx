@@ -98,6 +98,8 @@ export default function NewBill() {
   const [newRetName, setNewRetName] = useState('');
   const [newRetBusiness, setNewRetBusiness] = useState('');
   const [newRetPhone, setNewRetPhone] = useState('');
+  const [newRetGstin, setNewRetGstin] = useState('');
+  const [newRetAddress, setNewRetAddress] = useState('');
   const [cameraScanOpen, setCameraScanOpen] = useState(false);
   const [quickRateModalOpen, setQuickRateModalOpen] = useState(false);
   const [quickRateCategory, setQuickRateCategory] = useState('All');
@@ -486,12 +488,14 @@ export default function NewBill() {
 
   const handleAddNewRetailer = async (e) => {
     e.preventDefault();
-    if (!newRetName.trim()) return;
+    if (!newRetName.trim() || !newRetBusiness.trim()) return;
     try {
       const res = await axios.post('/api/retailers', {
         name: newRetName.trim(),
         businessName: newRetBusiness.trim(),
-        phone: newRetPhone.trim()
+        phone: newRetPhone.trim(),
+        gstin: newRetGstin.trim().toUpperCase(),
+        address: newRetAddress.trim()
       });
       setRetailer({
         retailerId: res.data._id,
@@ -505,6 +509,8 @@ export default function NewBill() {
       setNewRetName('');
       setNewRetBusiness('');
       setNewRetPhone('');
+      setNewRetGstin('');
+      setNewRetAddress('');
       showToast('Retailer customer created', 'success');
     } catch (err) {
       showToast('Error creating retailer', 'error');
@@ -1277,40 +1283,64 @@ export default function NewBill() {
       {/* Quick Add Retailer Customer Modal (Separate from Regular Customer) */}
       {retailerModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handleAddNewRetailer} className="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl border border-[#EAECEF]">
+          <form onSubmit={handleAddNewRetailer} className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-[#EAECEF]">
             <h3 className="font-semibold text-[#111827] text-sm mb-3">Add Retailer Customer</h3>
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-medium text-[#4B5563] block mb-1">Retailer Name *</label>
+                <label className="text-xs font-medium text-[#4B5563] block mb-1">Shop Name *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Karthik Traders"
-                  value={newRetName}
-                  onChange={(e) => setNewRetName(e.target.value)}
+                  placeholder="e.g. Sri Murugan Store"
+                  value={newRetBusiness}
+                  onChange={(e) => setNewRetBusiness(e.target.value)}
                   className="input-saas w-full"
                   autoFocus
                 />
               </div>
               <div>
-                <label className="text-xs font-medium text-[#4B5563] block mb-1">Shop / Business Name</label>
+                <label className="text-xs font-medium text-[#4B5563] block mb-1">Owner Name *</label>
                 <input
                   type="text"
-                  placeholder="e.g. Sri Murugan Store"
-                  value={newRetBusiness}
-                  onChange={(e) => setNewRetBusiness(e.target.value)}
+                  required
+                  placeholder="e.g. Karthik"
+                  value={newRetName}
+                  onChange={(e) => setNewRetName(e.target.value)}
                   className="input-saas w-full"
                 />
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-medium text-[#4B5563] block mb-1">Mobile Number</label>
+                  <input
+                    type="tel"
+                    maxLength="10"
+                    placeholder="10-digit number"
+                    value={newRetPhone}
+                    onChange={(e) => setNewRetPhone(e.target.value)}
+                    className="input-saas w-full"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-[#4B5563] block mb-1">GST Number</label>
+                  <input
+                    type="text"
+                    maxLength="15"
+                    placeholder="15-char GSTIN"
+                    value={newRetGstin}
+                    onChange={(e) => setNewRetGstin(e.target.value.toUpperCase())}
+                    className="input-saas w-full font-mono"
+                  />
+                </div>
+              </div>
               <div>
-                <label className="text-xs font-medium text-[#4B5563] block mb-1">Mobile Number</label>
-                <input
-                  type="tel"
-                  maxLength="10"
-                  placeholder="10-digit number"
-                  value={newRetPhone}
-                  onChange={(e) => setNewRetPhone(e.target.value)}
-                  className="input-saas w-full"
+                <label className="text-xs font-medium text-[#4B5563] block mb-1">Address</label>
+                <textarea
+                  rows={2}
+                  placeholder="Shop full address"
+                  value={newRetAddress}
+                  onChange={(e) => setNewRetAddress(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-lg text-[13px] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B5CE6]"
                 />
               </div>
             </div>

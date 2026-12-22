@@ -332,10 +332,11 @@ export default function Retailers() {
                 retailers.map((r) => (
                   <tr key={r._id} className="hover:bg-[#FAFAFC] transition">
                     <td className="py-3 px-4">
-                      <div className="font-medium text-[#111827]">{r.name}</div>
-                      {r.businessName && (
-                        <div className="text-[11px] text-[#6B7280]">{r.businessName}</div>
-                      )}
+                      <div className="font-medium text-[#111827]">{r.businessName || r.name}</div>
+                      <div className="text-[11px] text-[#6B7280]">
+                        {r.businessName ? `Owner: ${r.name}` : 'Retailer'}
+                        {r.address ? ` • ${r.address}` : ''}
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-[#4B5563] tabular-nums">{r.phone || '—'}</td>
                     <td className="py-3 px-4 text-[#4B5563] font-mono text-xs">{r.gstin || '—'}</td>
@@ -388,7 +389,19 @@ export default function Retailers() {
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-[#374151] mb-1">Retailer Name *</label>
+                <label className="block text-xs font-medium text-[#374151] mb-1">Shop Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={form.businessName}
+                  onChange={(e) => setForm({ ...form, businessName: e.target.value })}
+                  placeholder="e.g. Sri Murugan Traders"
+                  className="input-saas w-full"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">Owner Name *</label>
                 <input
                   type="text"
                   required
@@ -396,22 +409,11 @@ export default function Retailers() {
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="e.g. Karthik"
                   className="input-saas w-full"
-                  autoFocus
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#374151] mb-1">Shop / Business Name</label>
-                <input
-                  type="text"
-                  value={form.businessName}
-                  onChange={(e) => setForm({ ...form, businessName: e.target.value })}
-                  placeholder="e.g. Sri Murugan Traders"
-                  className="input-saas w-full"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#374151] mb-1">Phone</label>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">Mobile Number</label>
                   <input
                     type="tel"
                     maxLength={10}
@@ -422,7 +424,7 @@ export default function Retailers() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#374151] mb-1">GSTIN (Optional)</label>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">GST Number</label>
                   <input
                     type="text"
                     maxLength={15}

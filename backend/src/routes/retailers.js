@@ -46,11 +46,11 @@ router.post('/', protect, async (req, res) => {
         id,
         {
           name: name.trim(),
-          businessName: businessName || '',
-          phone: phone || '',
-          address: address || '',
-          gstin: gstin || '',
-          notes: notes || ''
+          businessName: (businessName || '').trim(),
+          phone: (phone || '').trim(),
+          address: (address || '').trim(),
+          gstin: (gstin || '').trim().toUpperCase(),
+          notes: (notes || '').trim()
         },
         { new: true }
       );
@@ -59,11 +59,11 @@ router.post('/', protect, async (req, res) => {
 
     const retailer = await models.Retailer.create({
       name: name.trim(),
-      businessName: businessName || '',
-      phone: phone || '',
-      address: address || '',
-      gstin: gstin || '',
-      notes: notes || '',
+      businessName: (businessName || '').trim(),
+      phone: (phone || '').trim(),
+      address: (address || '').trim(),
+      gstin: (gstin || '').trim().toUpperCase(),
+      notes: (notes || '').trim(),
       balanceDue: 0
     });
 

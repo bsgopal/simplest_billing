@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import FilterBar from '../components/FilterBar';
 import {
   Plus,
   Search,
@@ -507,33 +508,24 @@ export default function Retailers() {
       </div>
 
       {/* Toolbar */}
-      <div className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] p-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-[#5B6474] absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCurrentPage(1);
-            }}
-            placeholder="Search shop, owner, phone, or GSTIN..."
-            className="w-full h-[36px] pl-8 pr-7 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] font-medium focus:outline-none focus:border-[#2454D6]"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setCurrentPage(1);
-              }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5B6474]"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
+      <FilterBar
+        searchValue={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setCurrentPage(1);
+        }}
+        searchPlaceholder="Search shop, owner, phone, or GSTIN..."
+        activeFilters={[
+          ...(tab !== 'all'
+            ? [{ key: 'tab', label: tab === 'due' ? 'EMI due' : 'Overdue', onRemove: () => setTab('all') }]
+            : [])
+        ]}
+        onClearAll={() => {
+          setSearch('');
+          setTab('all');
+          setCurrentPage(1);
+        }}
+      >
         <div className="inline-flex bg-[#F7F8FA] dark:bg-[#0F1626] p-0.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D]">
           {[
             { id: 'all', label: `All (${summary.total})` },
@@ -557,7 +549,7 @@ export default function Retailers() {
             </button>
           ))}
         </div>
-      </div>
+      </FilterBar>
 
       {/* Error Banner */}
       {fetchError && (

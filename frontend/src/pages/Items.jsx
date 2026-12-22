@@ -559,6 +559,21 @@ export default function Items() {
                 {hasStockLimits && <option value="low">Low stock</option>}
                 <option value="out">Out of stock</option>
               </select>
+
+              {(search || selectedCat !== 'All' || stockFilter !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setSelectedCat('All');
+                    setStockFilter('all');
+                    setPage(1);
+                  }}
+                  className="h-[36px] px-2.5 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] bg-white dark:bg-[#131C31] hover:bg-[#F8FAFC] text-[12px] font-medium dash-text-secondary"
+                >
+                  Clear all
+                </button>
+              )}
             </div>
           </div>
 

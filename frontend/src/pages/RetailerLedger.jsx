@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import FilterBar from '../components/FilterBar';
 import {
   CalendarClock,
   History,
@@ -28,6 +29,10 @@ export default function RetailerLedger() {
   const [ledgerData, setLedgerData] = useState({ ledger: [], emiPlans: [], bills: [] });
   const [loadingLedger, setLoadingLedger] = useState(true);
   const [ledgerTab, setLedgerTab] = useState('LEDGER'); // 'LEDGER' | 'BILLS' | 'EMI'
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   // Update EMI Payment Modal
   const [payingPlan, setPayingPlan] = useState(null);
@@ -115,6 +120,47 @@ export default function RetailerLedger() {
     }
   };
 
+  // Compute chronological running balances on full ledger history before filtering
+  const ledgerWithBalances = useMemo(() => {
+    const asc = [...(ledgerData.ledger || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
+    let running = 0;
+    return asc.map((entry) => {
+      running = Math.round((running + Number(entry.debit || 0) - Number(entry.credit || 0)) * 100) / 100;
+      return { ...entry, computedBalance: entry.balance !== undefined ? Number(entry.balance) : running };
+    });
+  }, [ledgerData.ledger]);
+
+  const filteredLedgerSummary = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const startTs = startDate ? new Date(`${startDate}T00:00:00.000+05:30`).getTime() : null;
+    const endTs = endDate ? new Date(`${endDate}T23:59:59.999+05:30`).getTime() : null;
+
+    let openingBalance = 0;
+    const entries = [];
+    for (const e of ledgerWithBalances) {
+      const ts = new Date(e.date).getTime();
+      if (startTs && ts < startTs) {
+        openingBalance = e.computedBalance;
+        continue;
+      }
+      if (endTs && ts > endTs) continue;
+      if (statusFilter !== 'ALL' && (e.status || '').toLowerCase() !== statusFilter.toLowerCase()) continue;
+      if (q) {
+        const match =
+          (e.billNo || '').toLowerCase().includes(q) ||
+          (e.particulars || '').toLowerCase().includes(q) ||
+          (e.collectedBy || '').toLowerCase().includes(q);
+        if (!match) continue;
+      }
+      entries.push(e);
+    }
+    const closingBalance =
+      entries.length > 0
+        ? entries[entries.length - 1].computedBalance
+        : openingBalance;
+    return { entries: entries.reverse(), openingBalance, closingBalance };
+  }, [ledgerWithBalances, searchQuery, statusFilter, startDate, endDate]);
+
   const activePlans = [...(ledgerData.emiPlans || [])]
     .filter((p) => (p.remainingAmount || 0) > 0 && p.status !== 'Completed' && p.status !== 'Cancelled')
     .sort((a, b) => new Date(a.createdAt || a.startDate) - new Date(b.createdAt || b.startDate));
@@ -170,44 +216,82 @@ export default function RetailerLedger() {
       </div>
 
       {/* Ledger & EMI History Card */}
-      <div className="bg-white rounded-xl border border-[#EAECEF] p-4 sm:p-5 space-y-4">
-        <div className="inline-flex bg-[#F4F5F7] p-1 rounded-lg">
-          <button
-            type="button"
-            onClick={() => setLedgerTab('LEDGER')}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
-              ledgerTab === 'LEDGER' ? 'bg-white text-[#111827] shadow-2xs' : 'text-[#6B7280]'
-            }`}
-          >
-            Ledger History ({ledgerData.ledger?.length || 0})
-          </button>
-          <button
-            type="button"
-            onClick={() => setLedgerTab('BILLS')}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
-              ledgerTab === 'BILLS' ? 'bg-white text-[#111827] shadow-2xs' : 'text-[#6B7280]'
-            }`}
-          >
-            Retailer Bills ({ledgerData.bills?.length || 0})
-          </button>
-          <button
-            type="button"
-            onClick={() => setLedgerTab('EMI')}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
-              ledgerTab === 'EMI' ? 'bg-white text-[#111827] shadow-2xs' : 'text-[#6B7280]'
-            }`}
-          >
-            EMI Plans &amp; Payment History ({ledgerData.emiPlans?.length || 0})
-          </button>
+      <div className="flex-1 min-h-0 bg-white rounded-xl border border-[#E5E7EB] p-4 flex flex-col gap-3 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="inline-flex bg-[#F7F8FA] p-1 rounded-lg border border-[#E5E7EB]">
+            <button
+              type="button"
+              onClick={() => setLedgerTab('LEDGER')}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
+                ledgerTab === 'LEDGER' ? 'bg-[#EEF3FF] text-[#2454D6]' : 'text-[#5B6474]'
+              }`}
+            >
+              Ledger History ({filteredLedgerSummary.entries.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLedgerTab('BILLS')}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
+                ledgerTab === 'BILLS' ? 'bg-[#EEF3FF] text-[#2454D6]' : 'text-[#5B6474]'
+              }`}
+            >
+              Retailer Bills ({ledgerData.bills?.length || 0})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLedgerTab('EMI')}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
+                ledgerTab === 'EMI' ? 'bg-[#EEF3FF] text-[#2454D6]' : 'text-[#5B6474]'
+              }`}
+            >
+              EMI Plans &amp; Payment History ({ledgerData.emiPlans?.length || 0})
+            </button>
+          </div>
+
+          {ledgerTab === 'LEDGER' && (startDate || endDate) && (
+            <div className="flex items-center gap-4 text-xs font-medium tabular-nums">
+              <span>Opening: <strong>₹{filteredLedgerSummary.openingBalance.toFixed(2)}</strong></span>
+              <span>Closing: <strong>₹{filteredLedgerSummary.closingBalance.toFixed(2)}</strong></span>
+            </div>
+          )}
         </div>
+
+        {ledgerTab === 'LEDGER' && (
+          <FilterBar
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search bill no, particulars, collector..."
+            activeFilters={[
+              ...(statusFilter !== 'ALL' ? [{ key: 'status', label: `Status: ${statusFilter}`, onRemove: () => setStatusFilter('ALL') }] : []),
+              ...(startDate || endDate ? [{ key: 'dates', label: `${startDate || 'Start'} to ${endDate || 'Today'}`, onRemove: () => { setStartDate(''); setEndDate(''); } }] : [])
+            ]}
+            onClearAll={() => {
+              setSearchQuery('');
+              setStatusFilter('ALL');
+              setStartDate('');
+              setEndDate('');
+            }}
+          >
+            <input type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)} className="h-[36px] px-2 bg-white border border-[#E5E7EB] rounded-[6px] text-xs" />
+            <span className="text-xs text-[#5B6474]">to</span>
+            <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} className="h-[36px] px-2 bg-white border border-[#E5E7EB] rounded-[6px] text-xs" />
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-[36px] px-2.5 bg-white border border-[#E5E7EB] rounded-[6px] text-xs">
+              <option value="ALL">All statuses</option>
+              <option value="Paid">Paid</option>
+              <option value="Partial">Partial</option>
+              <option value="Overdue">Overdue</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </FilterBar>
+        )}
 
         {loadingLedger ? (
           <div className="py-12 text-center text-sm text-[#6B7280]">Loading payment ledger...</div>
         ) : ledgerTab === 'LEDGER' ? (
-          <div className="border border-[#EAECEF] rounded-xl overflow-hidden overflow-x-auto">
+          <div className="flex-1 min-h-0 border border-[#EAECEF] rounded-xl overflow-auto thin-scrollbar">
             <table className="w-full text-left border-collapse text-[12px]">
-              <thead>
-                <tr className="bg-[#FAFAFC] border-b border-[#F0F1F4] text-[#6B7280] font-semibold">
+              <thead className="sticky top-0 z-10 bg-[#FAFAFC]">
+                <tr className="border-b border-[#F0F1F4] text-[#6B7280] font-semibold">
                   <th className="py-2.5 px-3">Date &amp; Time</th>
                   <th className="py-2.5 px-3">Particulars</th>
                   <th className="py-2.5 px-3">User</th>
@@ -218,14 +302,14 @@ export default function RetailerLedger() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F3F4F6] tabular-nums">
-                {ledgerData.ledger?.length === 0 ? (
+                {filteredLedgerSummary.entries.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-10 text-center text-[#9CA3AF]">
-                      No billing history yet. Ledger entries appear here after billing.
+                      No matching ledger entries.
                     </td>
                   </tr>
                 ) : (
-                  ledgerData.ledger.map((e) => (
+                  filteredLedgerSummary.entries.map((e) => (
                     <tr key={e._id} className="hover:bg-[#FAFAFC]">
                       <td className="py-2.5 px-3 text-[#6B7280]">
                         {new Date(e.date).toLocaleString('en-IN', {

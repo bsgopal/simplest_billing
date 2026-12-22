@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import TableWorkspace, { NoMatchingRecords } from '../components/TableWorkspace';
+import FilterBar from '../components/FilterBar';
 
 const PAGE_SIZE = 25;
 const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
@@ -51,10 +53,17 @@ export default function Customers() {
 
   // Filters, Sorting & Pagination
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState('all'); // 'all' | 'dues'
+  const [tab, setTab] = useState('all'); // 'all' | 'dues' | 'overlimit'
   const [sortBy, setSortBy] = useState('balance'); // 'balance' | 'name'
   const [sortOrder, setSortOrder] = useState('desc');
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Reset filters on shop or user change / logout
+  useEffect(() => {
+    setSearch('');
+    setTab('all');
+    setCurrentPage(1);
+  }, [shop?._id]);
 
   // Add/Edit customer modal
   const [customerModal, setCustomerModal] = useState(false);
@@ -154,9 +163,10 @@ export default function Customers() {
         acc.totalCustomers += 1;
         acc.totalUdhar += bal;
         if (bal > 0) acc.withDues += 1;
+        if (c.creditLimit > 0 && bal > c.creditLimit) acc.overLimit += 1;
         return acc;
       },
-      { totalCustomers: 0, withDues: 0, totalUdhar: 0 }
+      { totalCustomers: 0, withDues: 0, overLimit: 0, totalUdhar: 0 }
     );
   }, [allCustomers]);
 
@@ -165,6 +175,7 @@ export default function Customers() {
     const q = search.trim().toLowerCase();
     const list = allCustomers.filter((c) => {
       if (tab === 'dues' && !(c.balanceDue > 0)) return false;
+      if (tab === 'overlimit' && !(c.creditLimit > 0 && c.balanceDue > c.creditLimit)) return false;
       if (q) {
         const mName = (c.name || '').toLowerCase().includes(q);
         const mPhone = (c.phone || '').toLowerCase().includes(q);
@@ -563,33 +574,24 @@ export default function Customers() {
       </div>
 
       {/* Toolbar */}
-      <div className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] p-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-[#5B6474] absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search customers by name or phone..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-full h-[36px] pl-8 pr-7 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] font-medium focus:outline-none focus:border-[#2454D6]"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setCurrentPage(1);
-              }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5B6474]"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
+      <FilterBar
+        searchValue={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setCurrentPage(1);
+        }}
+        searchPlaceholder="Search customers by name or phone..."
+        activeFilters={[
+          ...(tab !== 'all'
+            ? [{ key: 'tab', label: tab === 'dues' ? 'With dues' : 'Over limit', onRemove: () => setTab('all') }]
+            : [])
+        ]}
+        onClearAll={() => {
+          setSearch('');
+          setTab('all');
+          setCurrentPage(1);
+        }}
+      >
         <div className="inline-flex bg-[#F7F8FA] dark:bg-[#0F1626] p-0.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D]">
           <button
             type="button"
@@ -619,8 +621,22 @@ export default function Customers() {
           >
             With dues ({summary.withDues})
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab('overlimit');
+              setCurrentPage(1);
+            }}
+            className={`px-3 h-[30px] rounded-[4px] text-[12px] font-medium transition ${
+              tab === 'overlimit'
+                ? 'bg-[#EEF3FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD] font-semibold'
+                : 'text-[#5B6474] hover:text-[#18202F]'
+            }`}
+          >
+            Over limit ({summary.overLimit})
+          </button>
         </div>
-      </div>
+      </FilterBar>
 
       {/* Error Banner */}
       {fetchError && (

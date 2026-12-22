@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import ThermalReceiptModal from '../components/ThermalReceiptModal';
+import FilterBar from '../components/FilterBar';
 import {
   Search,
   Printer,
@@ -53,6 +54,11 @@ function getIstPresetRange(preset) {
   if (preset === '7days') {
     const prev = new Date(baseUtc);
     prev.setUTCDate(prev.getUTCDate() - 6);
+    return { start: prev.toISOString().slice(0, 10), end: todayStr };
+  }
+  if (preset === 'week') {
+    const prev = new Date(baseUtc);
+    prev.setUTCDate(prev.getUTCDate() - baseUtc.getUTCDay());
     return { start: prev.toISOString().slice(0, 10), end: todayStr };
   }
   if (preset === 'month') {
@@ -487,134 +493,108 @@ export default function BillsList() {
       </div>
 
       {/* Toolbar */}
-      <div className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] p-2.5 space-y-2 shrink-0">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Search */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              fetchBills();
-            }}
-            className="relative flex-1 min-w-[200px]"
-          >
-            <Search className="w-4 h-4 text-[#5B6474] dark:text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search bill no, phone, customer..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="w-full h-[36px] pl-8 pr-7 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] font-medium text-[#18202F] dark:text-[#F1F5F9] placeholder:text-[#5B6474] focus:outline-none focus:border-[#2454D6]"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5B6474] hover:text-[#18202F]"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </form>
-
-          {/* Date Presets */}
-          <div className="flex flex-wrap items-center gap-1 bg-[#F7F8FA] dark:bg-[#0F1626] p-0.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D]">
-            {[
-              { id: 'today', label: 'Today' },
-              { id: 'yesterday', label: 'Yesterday' },
-              { id: '7days', label: '7 days' },
-              { id: 'month', label: 'This month' },
-              { id: 'custom', label: 'Custom' }
-            ].map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => applyPreset(p.id)}
-                className={`px-2.5 h-[30px] rounded-[4px] text-[12px] font-medium transition ${
-                  datePreset === p.id
-                    ? 'bg-[#EEF3FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD] font-semibold'
-                    : 'text-[#5B6474] dark:text-[#94A3B8] hover:text-[#18202F] dark:hover:text-white'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Custom Date Inputs */}
-          {datePreset === 'custom' && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <input
-                type="date"
-                value={startDate}
-                max={endDate || undefined}
-                onChange={(e) => handleStartDateChange(e.target.value)}
-                className="h-[36px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[12px] font-medium"
-              />
-              <span className="text-[12px] text-[#5B6474]">to</span>
-              <input
-                type="date"
-                value={endDate}
-                min={startDate || undefined}
-                onChange={(e) => handleEndDateChange(e.target.value)}
-                className="h-[36px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[12px] font-medium"
-              />
-            </div>
-          )}
-
-          {/* Status Filter */}
-          <select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setCurrentPage(1);
-            }}
-            aria-label="Status filter"
-            className="h-[36px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[12px] font-medium"
-          >
-            <option value="All">All statuses</option>
-            <option value="Paid">Paid</option>
-            <option value="Credit">Credit (Udhar)</option>
-            <option value="Cancelled">Cancelled</option>
-          </select>
-
-          {/* Payment Mode Filter */}
-          <select
-            value={paymentMode}
-            onChange={(e) => {
-              setPaymentMode(e.target.value);
-              setCurrentPage(1);
-            }}
-            aria-label="Payment mode filter"
-            className="h-[36px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[12px] font-medium"
-          >
-            <option value="All">All modes</option>
-            <option value="Cash">Cash</option>
-            <option value="UPI">UPI</option>
-            <option value="Card">Card</option>
-            <option value="Credit">Udhar</option>
-          </select>
-
-          {/* Clear Filters */}
-          <button
-            type="button"
-            onClick={clearAllFilters}
-            className="dash-btn-flat h-[36px] px-3 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] bg-white dark:bg-[#131C31] hover:bg-[#F3F4F6] dark:hover:bg-[#1B2742] text-[12px] font-medium text-[#5B6474] dark:text-[#94A3B8] inline-flex items-center gap-1.5"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Clear filters</span>
-          </button>
+      <FilterBar
+        searchValue={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setCurrentPage(1);
+        }}
+        searchPlaceholder="Search bill no, phone, customer..."
+        activeFilters={[
+          ...(datePreset !== 'today'
+            ? [{ key: 'date', label: `${datePreset === 'custom' ? `${startDate} to ${endDate}` : datePreset}`, onRemove: () => applyPreset('today') }]
+            : []),
+          ...(status !== 'All' ? [{ key: 'status', label: `Status: ${status}`, onRemove: () => setStatus('All') }] : []),
+          ...(paymentMode !== 'All' ? [{ key: 'mode', label: `Mode: ${paymentMode}`, onRemove: () => setPaymentMode('All') }] : [])
+        ]}
+        onClearAll={clearAllFilters}
+      >
+        {/* Date Presets */}
+        <div className="flex flex-wrap items-center gap-1 bg-[#F7F8FA] dark:bg-[#0F1626] p-0.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D]">
+          {[
+            { id: 'today', label: 'Today' },
+            { id: 'yesterday', label: 'Yesterday' },
+            { id: '7days', label: 'Last 7 days' },
+            { id: 'week', label: 'This Week' },
+            { id: 'month', label: 'This Month' },
+            { id: 'custom', label: 'Custom' }
+          ].map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => applyPreset(p.id)}
+              className={`px-2.5 h-[30px] rounded-[4px] text-[12px] font-medium transition ${
+                datePreset === p.id
+                  ? 'bg-[#EEF3FF] text-[#2454D6] dark:bg-[#1E2B48] dark:text-[#93C5FD] font-semibold'
+                  : 'text-[#5B6474] dark:text-[#94A3B8] hover:text-[#18202F] dark:hover:text-white'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
 
-        {dateError && (
-          <div className="text-[12px] font-medium text-[#C42B2B] dark:text-[#F87171] flex items-center gap-1.5">
-            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-            <span>{dateError}</span>
+        {/* Custom Date Inputs */}
+        {datePreset === 'custom' && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <input
+              type="date"
+              value={startDate}
+              max={endDate || undefined}
+              onChange={(e) => handleStartDateChange(e.target.value)}
+              className="h-[36px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[12px] font-medium"
+            />
+            <span className="text-[12px] text-[#5B6474]">to</span>
+            <input
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(e) => handleEndDateChange(e.target.value)}
+              className="h-[36px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[12px] font-medium"
+            />
           </div>
         )}
-      </div>
+
+        {/* Status Filter */}
+        <select
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setCurrentPage(1);
+          }}
+          aria-label="Status filter"
+          className="h-[36px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[12px] font-medium"
+        >
+          <option value="All">All statuses</option>
+          <option value="Paid">Paid</option>
+          <option value="Credit">Credit (Udhar)</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+
+        {/* Payment Mode Filter */}
+        <select
+          value={paymentMode}
+          onChange={(e) => {
+            setPaymentMode(e.target.value);
+            setCurrentPage(1);
+          }}
+          aria-label="Payment mode filter"
+          className="h-[36px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[12px] font-medium"
+        >
+          <option value="All">All modes</option>
+          <option value="Cash">Cash</option>
+          <option value="UPI">UPI</option>
+          <option value="Card">Card</option>
+          <option value="Credit">Udhar</option>
+        </select>
+      </FilterBar>
+
+      {dateError && (
+        <div className="text-[12px] font-medium text-[#C42B2B] dark:text-[#F87171] flex items-center gap-1.5 shrink-0">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          <span>{dateError}</span>
+        </div>
+      )}
 
       {/* Summary Strip (Excludes Cancelled) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 shrink-0">

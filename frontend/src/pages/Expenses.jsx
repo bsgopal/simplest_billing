@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import FilterBar from '../components/FilterBar';
 
 const PAGE_SIZE = 25;
 
@@ -36,6 +37,12 @@ function getIstPreset(preset) {
   const utc = new Date(Date.UTC(y, m - 1, d));
 
   if (preset === 'TODAY') return { start: todayStr, end: todayStr };
+  if (preset === 'YESTERDAY') {
+    const prev = new Date(utc);
+    prev.setUTCDate(prev.getUTCDate() - 1);
+    const s = prev.toISOString().slice(0, 10);
+    return { start: s, end: s };
+  }
   if (preset === 'THIS_WEEK') {
     const prev = new Date(utc);
     prev.setUTCDate(prev.getUTCDate() - utc.getUTCDay());
@@ -338,6 +345,7 @@ export default function Expenses() {
           <div className="inline-flex bg-white dark:bg-[#131C31] p-0.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D]">
             {[
               { id: 'TODAY', label: 'Today' },
+              { id: 'YESTERDAY', label: 'Yesterday' },
               { id: 'THIS_WEEK', label: 'This Week' },
               { id: 'THIS_MONTH', label: 'This Month' },
               { id: 'CUSTOM', label: 'Custom' }
@@ -427,31 +435,35 @@ export default function Expenses() {
       )}
 
       {/* Search & Filter Toolbar */}
-      <div className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] p-2 flex flex-wrap items-center gap-2 shrink-0">
-        <div className="relative flex-1 min-w-[180px]">
-          <Search className="w-4 h-4 text-[#5B6474] absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Search category or description..."
-            className="w-full h-[34px] pl-8 pr-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] rounded-[6px] text-[12px]"
-          />
-        </div>
-        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="h-[34px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] rounded-[6px] text-[12px]">
+      <FilterBar
+        searchValue={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search category or description..."
+        activeFilters={[
+          ...(catFilter !== 'ALL' ? [{ key: 'cat', label: `Category: ${catFilter}`, onRemove: () => setCatFilter('ALL') }] : []),
+          ...(modeFilter !== 'ALL' ? [{ key: 'mode', label: `Mode: ${modeFilter}`, onRemove: () => setModeFilter('ALL') }] : [])
+        ]}
+        onClearAll={() => {
+          setSearch('');
+          setCatFilter('ALL');
+          setModeFilter('ALL');
+          setPage(1);
+        }}
+      >
+        <select value={catFilter} onChange={(e) => { setCatFilter(e.target.value); setPage(1); }} className="h-[36px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] rounded-[6px] text-[12px]">
           <option value="ALL">All categories</option>
           {categoriesList.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-        <select value={modeFilter} onChange={(e) => setModeFilter(e.target.value)} className="h-[34px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] rounded-[6px] text-[12px]">
+        <select value={modeFilter} onChange={(e) => { setModeFilter(e.target.value); setPage(1); }} className="h-[36px] px-2.5 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] rounded-[6px] text-[12px]">
           <option value="ALL">All modes</option>
           <option value="Cash">Cash</option>
           <option value="UPI">UPI</option>
           <option value="Bank">Bank</option>
         </select>
-      </div>
+      </FilterBar>
 
       {fetchError && (
         <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-[8px] px-3.5 py-2 flex items-center justify-between shrink-0">

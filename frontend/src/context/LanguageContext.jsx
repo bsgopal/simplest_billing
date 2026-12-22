@@ -21,7 +21,13 @@ export const uiTranslations = {
     all: 'All',
     withDues: 'With dues',
     emiDue: 'EMI due',
-    overdue: 'Overdue'
+    overdue: 'Overdue',
+    clearAll: 'Clear all',
+    overLimit: 'Over limit',
+    withPayable: 'With payable',
+    noMatchingRecords: 'No matching records',
+    filters: 'Filters',
+    apply: 'Apply'
   },
   ta: {
     customers: 'வாடிக்கையாளர்கள்',
@@ -31,7 +37,13 @@ export const uiTranslations = {
     all: 'அனைத்தும்',
     withDues: 'நிலுவை உள்ளவை',
     emiDue: 'EMI நிலுவை',
-    overdue: 'காலதாமதமானது'
+    overdue: 'காலதாமதமானது',
+    clearAll: 'அனைத்தையும் அழி',
+    overLimit: 'வரம்புக்கு மேல்',
+    withPayable: 'செலுத்த வேண்டியவை',
+    noMatchingRecords: 'பொருந்தும் பதிவுகள் இல்லை',
+    filters: 'வடிகட்டிகள்',
+    apply: 'பயன்படுத்து'
   },
   hi: {
     customers: 'ग्राहक',
@@ -41,7 +53,13 @@ export const uiTranslations = {
     all: 'सभी',
     withDues: 'बकाया वाले',
     emiDue: 'EMI बकाया',
-    overdue: 'अतिदेय'
+    overdue: 'अतिदेय',
+    clearAll: 'सभी साफ करें',
+    overLimit: 'सीमा से अधिक',
+    withPayable: 'देय राशि वाले',
+    noMatchingRecords: 'कोई मिलान रिकॉर्ड नहीं',
+    filters: 'फ़िल्टर',
+    apply: 'लागू करें'
   },
   te: {
     customers: 'కస్టమర్లు',
@@ -51,7 +69,13 @@ export const uiTranslations = {
     all: 'అన్నీ',
     withDues: 'బాకీ ఉన్నవారు',
     emiDue: 'EMI బాకీ',
-    overdue: 'గడువు దాటినవి'
+    overdue: 'గడువు దాటినవి',
+    clearAll: 'అన్నీ క్లియర్ చేయండి',
+    overLimit: 'పరిమితికి మించి',
+    withPayable: 'చెల్లించాల్సినవి',
+    noMatchingRecords: 'సరిపోలే రికార్డులు లేవు',
+    filters: 'ఫిల్టర్లు',
+    apply: 'వర్తించు'
   },
   kn: {
     customers: 'ಗ್ರಾಹಕರು',
@@ -61,7 +85,13 @@ export const uiTranslations = {
     all: 'ಎಲ್ಲಾ',
     withDues: 'ಬಾಕಿ ಇರುವವರು',
     emiDue: 'EMI ಬಾಕಿ',
-    overdue: 'ಅವಧಿ ಮೀರಿದೆ'
+    overdue: 'ಅವಧಿ ಮೀರಿದೆ',
+    clearAll: 'ಎಲ್ಲವನ್ನೂ ತೆರವುಗೊಳಿಸಿ',
+    overLimit: 'ಮಿತಿಗಿಂತ ಹೆಚ್ಚು',
+    withPayable: 'ಪಾವತಿಸಬೇಕಾದವು',
+    noMatchingRecords: 'ಹೊಂದಾಣಿಕೆಯ ದಾಖಲೆಗಳಿಲ್ಲ',
+    filters: 'ಫಿಲ್ಟರ್‌ಗಳು',
+    apply: 'ಅನ್ವಯಿಸು'
   },
   ml: {
     customers: 'ഉപഭോക്താക്കൾ',
@@ -71,7 +101,13 @@ export const uiTranslations = {
     all: 'എല്ലാം',
     withDues: 'കുടിശ്ശികയുള്ളവർ',
     emiDue: 'EMI കുടിശ്ശിക',
-    overdue: 'കാലാവധി കഴിഞ്ഞത്'
+    overdue: 'കാലാവധി കഴിഞ്ഞത്',
+    clearAll: 'എല്ലാം മായ്ക്കുക',
+    overLimit: 'പരിധിക്ക് മുകളിൽ',
+    withPayable: 'നൽകാനുള്ളത്',
+    noMatchingRecords: 'പൊരുത്തപ്പെടുന്ന രേഖകളില്ല',
+    filters: 'ഫിൽട്ടറുകൾ',
+    apply: 'പ്രയോഗിക്കുക'
   }
 };
 

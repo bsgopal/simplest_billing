@@ -34,7 +34,8 @@ function ProtectedLayout() {
   const location = useLocation();
   const isDashboard = location.pathname === '/';
   const isProducts = location.pathname === '/items';
-  const useDashShell = isDashboard || isProducts;
+  const isCategories = location.pathname === '/categories';
+  const useDashShell = isDashboard || isProducts || isCategories;
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;

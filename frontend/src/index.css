@@ -85,7 +85,229 @@ main button:not([class*="shadow-none"]) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom compact scrollbar */
+/* ============================================================================
+   MIDNIGHT SLATE DARK MODE (CloseCRM-Inspired High-Contrast Theme)
+   ============================================================================ */
+html.dark body {
+  background-color: #0B0F19 !important;
+  color: #F8FAFC !important;
+}
+
+html.dark .min-h-screen {
+  background-color: #0B0F19 !important;
+  color: #F8FAFC !important;
+}
+
+html.dark header {
+  background-color: #111827 !important;
+  border-color: #1F2937 !important;
+  color: #F8FAFC !important;
+  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.dark aside {
+  background-color: #0F1624 !important;
+  border-color: #1F2937 !important;
+  box-shadow: 4px 0 18px -4px rgba(0, 0, 0, 0.5) !important;
+}
+
+html.dark nav.fixed {
+  background-color: rgba(17, 24, 39, 0.96) !important;
+  border-color: #1F2937 !important;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Cards, panels, modals & surfaces */
+html.dark .bg-white,
+html.dark .card-bento {
+  background-color: #131B2E !important;
+  border-color: #26324B !important;
+  color: #F8FAFC !important;
+  box-shadow: 0 6px 20px -4px rgba(0, 0, 0, 0.55), 0 2px 6px -1px rgba(0, 0, 0, 0.35) !important;
+}
+
+html.dark .bg-\[\#FAFAFC\],
+html.dark .bg-\[\#F5F6F8\],
+html.dark .bg-\[\#F4F5F7\],
+html.dark .bg-\[\#F7F7F9\],
+html.dark .bg-\[\#F9FAFB\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/70 {
+  background-color: #1A233A !important;
+  border-color: #2A3754 !important;
+  color: #F1F5F9 !important;
+}
+
+html.dark .bg-slate-200 {
+  background-color: #26324B !important;
+  color: #F8FAFC !important;
+}
+
+html.dark .hover\:bg-\[\#FAFAFC\]:hover,
+html.dark .hover\:bg-\[\#F5F6F8\]:hover,
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-white\/80:hover {
+  background-color: #212C47 !important;
+}
+
+/* Borders & Dividers */
+html.dark .border-\[\#EAECEF\],
+html.dark .border-\[\#F0F1F4\],
+html.dark .border-\[\#E5E7EB\],
+html.dark .border-\[\#E2E5EA\],
+html.dark .border-\[\#D8DEE9\],
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-300 {
+  border-color: #26324B !important;
+}
+
+html.dark .divide-\[\#F3F4F6\] > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-\[\#F0F1F4\] > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1F293D !important;
+}
+
+/* High-Contrast Crisp Text in Dark Mode */
+html.dark .text-\[\#111827\],
+html.dark .text-\[\#090D16\],
+html.dark .text-\[\#1F2937\],
+html.dark .text-slate-900,
+html.dark .text-slate-950,
+html.dark .text-slate-800 {
+  color: #F8FAFC !important;
+}
+
+html.dark .text-\[\#374151\],
+html.dark .text-\[\#4B5563\],
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #E2E8F0 !important;
+}
+
+html.dark .text-\[\#6B7280\],
+html.dark .text-\[\#9CA3AF\],
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94A3B8 !important;
+}
+
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-\[\#059669\] {
+  color: #34D399 !important;
+}
+
+html.dark .text-rose-600,
+html.dark .text-rose-700,
+html.dark .text-red-600,
+html.dark .text-\[\#DC2626\] {
+  color: #F87171 !important;
+}
+
+html.dark .text-sky-700,
+html.dark .text-blue-600,
+html.dark .text-\[\#2563EB\] {
+  color: #60A5FA !important;
+}
+
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-\[\#D97706\] {
+  color: #FBBF24 !important;
+}
+
+html.dark .text-\[\#5B5CE6\],
+html.dark .text-\[\#4F46E5\],
+html.dark .text-brand-600,
+html.dark .text-brand-700,
+html.dark .text-brand-800 {
+  color: #818CF8 !important;
+}
+
+/* Inputs, Selects & Textareas in Dark Mode */
+html.dark input,
+html.dark select,
+html.dark textarea,
+html.dark .input-saas {
+  background-color: #0F1626 !important;
+  border-color: #334155 !important;
+  color: #F8FAFC !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #94A3B8 !important;
+}
+
+html.dark input:focus,
+html.dark select:focus,
+html.dark textarea:focus {
+  border-color: #6366F1 !important;
+}
+
+/* Buttons in Dark Mode */
+html.dark .btn-primary {
+  background-color: #6366F1 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4) !important;
+}
+html.dark .btn-primary:hover {
+  background-color: #4F46E5 !important;
+}
+
+html.dark .btn-secondary {
+  background-color: #1E293B !important;
+  border-color: #334155 !important;
+  color: #F8FAFC !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+}
+html.dark .btn-secondary:hover {
+  background-color: #293548 !important;
+}
+
+/* Status Pills & Alert Banners in Dark Mode */
+html.dark .pill-green {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.35) !important;
+  color: #34D399 !important;
+}
+html.dark .pill-indigo {
+  background-color: rgba(99, 102, 241, 0.2) !important;
+  border-color: rgba(129, 140, 248, 0.4) !important;
+  color: #A5B4FC !important;
+}
+html.dark .pill-amber,
+html.dark .bg-\[\#FFFBEB\] {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+  border-color: rgba(251, 191, 36, 0.35) !important;
+  color: #FCD34D !important;
+}
+html.dark .bg-\[\#FFFBEB\] * {
+  color: #FDE68A !important;
+}
+html.dark .pill-sky {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+  border-color: rgba(96, 165, 250, 0.35) !important;
+  color: #60A5FA !important;
+}
+html.dark .pill-rose,
+html.dark .bg-\[\#FEF2F2\] {
+  background-color: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(248, 113, 113, 0.35) !important;
+  color: #FCA5A5 !important;
+}
+html.dark .pill-neutral {
+  background-color: #1E293B !important;
+  border-color: #334155 !important;
+  color: #E2E8F0 !important;
+}
+
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -101,8 +323,25 @@ main button:not([class*="shadow-none"]) {
   background: #9CA3AF;
 }
 
-/* Thermal Printer Styling */
+html.dark ::-webkit-scrollbar-track {
+  background: #0B0F19;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Thermal Printer Styling (Always crisp black on white) */
 @media print {
+  html.dark body,
+  html.dark #thermal-receipt-area,
+  html.dark #thermal-receipt-area * {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
   body * {
     visibility: hidden;
   }

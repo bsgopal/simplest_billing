@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useBilling } from '../context/BillingContext';
 import logoImg from '../assets/logo.png';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import { 
   Store, 
   LogOut, 
@@ -19,7 +20,9 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Bell
+  Bell,
+  Sun,
+  Moon
 } from 'lucide-react';
 
 const ROUTE_LABELS = {
@@ -45,6 +48,7 @@ export default function Header() {
   const { user, shop, logout, token } = useAuth();
   const { heldBills, resumeHeldBill } = useBilling();
   const { currentLang, selectLanguage, languageList, getLanguageInfo } = useLanguage();
+  const { isDark, toggleTheme } = useTheme();
   const [showHeldModal, setShowHeldModal] = useState(false);
   const [showLangDropdown, setShowLangDropdown] = useState(false);
   const [showDueDropdown, setShowDueDropdown] = useState(false);
@@ -201,6 +205,17 @@ export default function Header() {
               <span>New Bill</span>
             </button>
           )}
+
+          {/* 1-Click Dark / Light Theme Toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="inline-flex items-center gap-1.5 h-[32px] px-2.5 bg-white hover:bg-[#F5F6F8] text-[#111827] rounded-lg text-[12px] font-semibold transition border border-[#E5E7EB]"
+            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {isDark ? <Sun className="w-3.5 h-3.5 text-[#FBBF24]" /> : <Moon className="w-3.5 h-3.5 text-[#5B5CE6]" />}
+            <span className="hidden sm:inline">{isDark ? 'Light' : 'Dark'}</span>
+          </button>
 
           {/* Owner Weekly Retailer EMI Due Notification Bell */}
           <div className="relative">

@@ -22,7 +22,8 @@ export default function Retailers() {
   const [dueOnly, setDueOnly] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Separate Create / Edit Retailer Section State
+  // Create / Edit Retailer Popup Modal State
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingRetailer, setEditingRetailer] = useState(null);
   const [form, setForm] = useState({
     businessName: '',
@@ -66,29 +67,29 @@ export default function Retailers() {
     });
   }, [retailers, search, dueOnly]);
 
-  const resetForm = () => {
-    setEditingRetailer(null);
-    setForm({
-      businessName: '',
-      name: '',
-      phone: '',
-      gstin: '',
-      address: '',
-      notes: ''
-    });
-  };
-
-  const handleEditRetailer = (retailer) => {
-    setEditingRetailer(retailer);
-    setForm({
-      businessName: retailer.businessName || '',
-      name: retailer.name || '',
-      phone: retailer.phone || '',
-      gstin: retailer.gstin || '',
-      address: retailer.address || '',
-      notes: retailer.notes || ''
-    });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const openCreateModal = (retailer = null) => {
+    if (retailer) {
+      setEditingRetailer(retailer);
+      setForm({
+        businessName: retailer.businessName || '',
+        name: retailer.name || '',
+        phone: retailer.phone || '',
+        gstin: retailer.gstin || '',
+        address: retailer.address || '',
+        notes: retailer.notes || ''
+      });
+    } else {
+      setEditingRetailer(null);
+      setForm({
+        businessName: '',
+        name: '',
+        phone: '',
+        gstin: '',
+        address: '',
+        notes: ''
+      });
+    }
+    setShowCreateModal(true);
   };
 
   const handleSaveRetailer = async (e) => {
@@ -109,7 +110,7 @@ export default function Retailers() {
         notes: form.notes.trim()
       });
       showToast(editingRetailer ? 'Retailer updated' : 'Retailer customer created', 'success');
-      resetForm();
+      setShowCreateModal(false);
       await fetchRetailers();
     } catch (err) {
       showToast(err.response?.data?.message || 'Error saving retailer', 'error');
@@ -128,17 +129,25 @@ export default function Retailers() {
             Retailer Customers
           </h1>
           <p className="text-[12px] text-[#6B7280] mt-0.5">
-            Create retailer profiles and manage your retailer directory separately from regular walk-in/Udhar customers
+            Manage your retailer directory separately from regular walk-in/Udhar customers
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openCreateModal()}
+            className="btn-primary"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create Retailer</span>
+          </button>
           <button
             type="button"
             onClick={() => navigate('/retailer-ledger')}
-            className="btn-primary"
+            className="btn-secondary"
           >
-            <CalendarClock className="w-4 h-4" />
+            <CalendarClock className="w-4 h-4 text-[#5B5CE6]" />
             <span>Open Payment Ledger</span>
           </button>
           <button
@@ -152,110 +161,7 @@ export default function Retailers() {
         </div>
       </div>
 
-      {/* SECTION 1: CREATE / EDIT RETAILER */}
-      <section className="bg-white p-4 sm:p-5 rounded-xl border border-[#EAECEF] space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[#F0F1F4]">
-          <div>
-            <h2 className="text-[14px] font-semibold text-[#111827]">
-              {editingRetailer ? `Edit Retailer: ${editingRetailer.businessName || editingRetailer.name}` : 'Create Retailer Customer'}
-            </h2>
-            <p className="text-[11px] text-[#6B7280]">
-              Enter shop name, owner name, mobile number, GST number, and address
-            </p>
-          </div>
-          {editingRetailer && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="btn-secondary !h-[30px] !text-[12px]"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Cancel Edit</span>
-            </button>
-          )}
-        </div>
-
-        <form onSubmit={handleSaveRetailer} className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">Shop Name *</label>
-              <input
-                type="text"
-                required
-                value={form.businessName}
-                onChange={(e) => setForm({ ...form, businessName: e.target.value })}
-                placeholder="e.g. Sri Murugan Traders"
-                className="input-saas w-full"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">Owner Name *</label>
-              <input
-                type="text"
-                required
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="e.g. Karthik"
-                className="input-saas w-full"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">Mobile Number</label>
-              <input
-                type="tel"
-                maxLength={10}
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="10-digit mobile"
-                className="input-saas w-full"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#374151] mb-1">GST Number</label>
-              <input
-                type="text"
-                maxLength={15}
-                value={form.gstin}
-                onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
-                placeholder="15-char GSTIN"
-                className="input-saas w-full font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-[#374151] mb-1">Address</label>
-              <input
-                type="text"
-                value={form.address}
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
-                placeholder="Full shop address"
-                className="input-saas w-full"
-              />
-            </div>
-
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                placeholder="Optional notes"
-                className="input-saas flex-1"
-              />
-              <button type="submit" disabled={savingRetailer} className="btn-primary shrink-0">
-                <Plus className="w-4 h-4" />
-                <span>{savingRetailer ? 'Saving...' : editingRetailer ? 'Update Retailer' : 'Create Retailer'}</span>
-              </button>
-            </div>
-          </div>
-        </form>
-      </section>
-
-      {/* SECTION 2: RETAILERS LIST */}
+      {/* RETAILERS LIST */}
       <section className="bg-white rounded-xl border border-[#EAECEF] overflow-hidden">
         <div className="p-4 border-b border-[#F0F1F4] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -311,7 +217,7 @@ export default function Retailers() {
               ) : filteredRetailers.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-[#9CA3AF]">
-                    No retailer customers found. Use the Create Retailer form above to add one.
+                    No retailer customers found. Click "Create Retailer" above to add one.
                   </td>
                 </tr>
               ) : (
@@ -345,7 +251,7 @@ export default function Retailers() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleEditRetailer(r)}
+                          onClick={() => openCreateModal(r)}
                           className="btn-secondary !h-[30px] !px-2.5 !text-[12px]"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -360,6 +266,105 @@ export default function Retailers() {
           </table>
         </div>
       </section>
+
+      {/* CREATE / EDIT RETAILER POPUP MODAL */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <form onSubmit={handleSaveRetailer} className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-[#EAECEF] space-y-3.5">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[#F0F1F4]">
+              <h3 className="font-semibold text-[#111827] text-sm">
+                {editingRetailer ? 'Edit Retailer Customer' : 'Create Retailer Customer'}
+              </h3>
+              <button type="button" onClick={() => setShowCreateModal(false)} className="text-[#9CA3AF] hover:text-[#111827]">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">Shop Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={form.businessName}
+                  onChange={(e) => setForm({ ...form, businessName: e.target.value })}
+                  placeholder="e.g. Sri Murugan Traders"
+                  className="input-saas w-full"
+                  autoFocus
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">Owner Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="e.g. Karthik"
+                  className="input-saas w-full"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">Mobile Number</label>
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    placeholder="10-digit mobile"
+                    className="input-saas w-full"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">GST Number</label>
+                  <input
+                    type="text"
+                    maxLength={15}
+                    value={form.gstin}
+                    onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
+                    placeholder="15-char GSTIN"
+                    className="input-saas w-full font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">Address</label>
+                <textarea
+                  rows={2}
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  placeholder="Full shop address"
+                  className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-lg text-[13px] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B5CE6]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#374151] mb-1">Notes</label>
+                <input
+                  type="text"
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  placeholder="Optional notes"
+                  className="input-saas w-full"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2">
+              <button type="button" onClick={() => setShowCreateModal(false)} className="btn-secondary">
+                Cancel
+              </button>
+              <button type="submit" disabled={savingRetailer} className="btn-primary">
+                {savingRetailer ? 'Saving...' : editingRetailer ? 'Update Retailer' : 'Save Retailer'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

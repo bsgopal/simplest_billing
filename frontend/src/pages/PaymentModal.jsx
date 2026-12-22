@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import axios from 'axios';
 import { useBilling } from '../context/BillingContext';
 import { 
@@ -17,10 +17,36 @@ import {
 
 function defaultFirstDueDate(freq) {
   const d = new Date();
-  if (freq === 'weekly') d.setDate(d.getDate() + 7);
+  if (freq === 'daily') d.setDate(d.getDate() + 1);
+  else if (freq === 'weekly') d.setDate(d.getDate() + 7);
   else if (freq === 'biweekly') d.setDate(d.getDate() + 14);
-  else d.setMonth(d.getMonth() + 1);
+  else {
+    const origDay = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + 1);
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(origDay, lastDay));
+  }
   return d.toISOString().split('T')[0];
+}
+
+function addEmiInterval(startDateStr, freq, step) {
+  const base = startDateStr ? new Date(`${startDateStr}T00:00:00`) : new Date();
+  const d = new Date(base);
+  if (freq === 'daily') {
+    d.setDate(d.getDate() + step);
+  } else if (freq === 'weekly') {
+    d.setDate(d.getDate() + step * 7);
+  } else if (freq === 'biweekly') {
+    d.setDate(d.getDate() + step * 14);
+  } else {
+    const origDay = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + step);
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(origDay, lastDay));
+  }
+  return d;
 }
 
 export default function PaymentModal({ onClose, onSuccess }) {
@@ -64,7 +90,29 @@ export default function PaymentModal({ onClose, onSuccess }) {
     ? Math.max(0, Math.round((grandTotal - nonCreditPaid) * 100) / 100)
     : 0;
   const parsedInstCount = Math.max(1, parseInt(emiInstallments, 10) || 1);
-  const perInstallmentAmount = Math.round((emiRemainingPrincipal / parsedInstCount) * 100) / 100;
+  const baseInstallment = Math.floor((emiRemainingPrincipal / parsedInstCount) * 100) / 100;
+
+  const emiSchedulePreview = useMemo(() => {
+    if (!isRetailerSale || retailerPayFormat !== 'EMI' || emiRemainingPrincipal <= 0) return [];
+    const rows = [];
+    let allocated = 0;
+    let remaining = emiRemainingPrincipal;
+    for (let i = 0; i < parsedInstCount; i += 1) {
+      const isLast = i === parsedInstCount - 1;
+      const amt = isLast
+        ? Math.round((emiRemainingPrincipal - allocated) * 100) / 100
+        : baseInstallment;
+      allocated += amt;
+      remaining = Math.max(0, Math.round((remaining - amt) * 100) / 100);
+      rows.push({
+        no: i + 1,
+        dueDate: addEmiInterval(emiStartDate, emiFrequency, i),
+        amount: amt,
+        remaining
+      });
+    }
+    return rows;
+  }, [isRetailerSale, retailerPayFormat, emiRemainingPrincipal, parsedInstCount, baseInstallment, emiStartDate, emiFrequency]);
 
   const totalPaid = (isRetailerSale && retailerPayFormat === 'EMI')
     ? grandTotal
@@ -340,6 +388,7 @@ export default function PaymentModal({ onClose, onSuccess }) {
                       }}
                       className="w-full px-2 py-1.5 bg-white border border-[#C7D2FE] rounded-lg text-xs font-semibold text-[#111827]"
                     >
+                      <option value="daily">Daily</option>
                       <option value="weekly">Weekly</option>
                       <option value="biweekly">Bi-Weekly</option>
                       <option value="monthly">Monthly</option>
@@ -355,12 +404,37 @@ export default function PaymentModal({ onClose, onSuccess }) {
                     />
                   </div>
                 </div>
-                <div className="flex items-center justify-between pt-1.5 border-t border-[#C7D2FE]/60 text-[11px] font-semibold text-[#3730A3] tabular-nums">
-                  <span>EMI Principal: ₹{emiRemainingPrincipal.toFixed(2)}</span>
-                  <span>₹{perInstallmentAmount.toFixed(2)} / {emiFrequency === 'weekly' ? 'week' : emiFrequency === 'biweekly' ? '2 wks' : 'month'}</span>
+                <div className="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-[#C7D2FE]/60 text-[11px] font-semibold text-[#3730A3] tabular-nums">
+                  <div>Bill: ₹{grandTotal.toFixed(2)}</div>
+                  <div>Paid Now: ₹{nonCreditPaid.toFixed(2)}</div>
+                  <div className="text-right">Balance: ₹{emiRemainingPrincipal.toFixed(2)}</div>
                 </div>
+                {emiSchedulePreview.length > 0 && (
+                  <div className="max-h-28 overflow-y-auto rounded-lg border border-[#C7D2FE] bg-white">
+                    <table className="w-full text-[10px] text-left">
+                      <thead className="bg-[#EEF2FF] text-[#3730A3] font-semibold sticky top-0">
+                        <tr>
+                          <th className="px-2 py-1">#</th>
+                          <th className="px-2 py-1">Due Date</th>
+                          <th className="px-2 py-1 text-right">Amount</th>
+                          <th className="px-2 py-1 text-right">Remaining</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EEF2FF] tabular-nums">
+                        {emiSchedulePreview.map((row) => (
+                          <tr key={row.no}>
+                            <td className="px-2 py-1 font-semibold">{row.no}</td>
+                            <td className="px-2 py-1">{row.dueDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
+                            <td className="px-2 py-1 text-right font-semibold">₹{row.amount.toFixed(2)}</td>
+                            <td className="px-2 py-1 text-right text-slate-500">₹{row.remaining.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
                 <p className="text-[10px] text-[#4F46E5]">
-                  Enter any Down Payment below (Cash/UPI/Card), or leave empty for 100% EMI.
+                  No interest or late fee. Enter down payment below or leave empty for 100% EMI.
                 </p>
               </div>
             )}

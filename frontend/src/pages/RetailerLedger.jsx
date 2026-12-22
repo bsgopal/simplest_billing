@@ -79,10 +79,14 @@ export default function RetailerLedger() {
 
   const handleRecordEmiPayment = async (e) => {
     e.preventDefault();
-    if (!payingPlan) return;
+    if (!payingPlan || savingPayment) return;
     const amt = parseFloat(payForm.amount);
     if (!amt || amt <= 0) {
-      showToast('Enter a valid payment amount', 'warning');
+      showToast('Enter a valid payment amount greater than 0', 'warning');
+      return;
+    }
+    if (amt > (payingPlan.remainingAmount || 0) + 0.01) {
+      showToast(`Amount cannot exceed remaining balance (₹${Number(payingPlan.remainingAmount || 0).toFixed(2)})`, 'warning');
       return;
     }
     if (!payForm.collectedBy.trim()) {
@@ -110,6 +114,10 @@ export default function RetailerLedger() {
       setSavingPayment(false);
     }
   };
+
+  const activePlans = [...(ledgerData.emiPlans || [])]
+    .filter((p) => (p.remainingAmount || 0) > 0 && p.status !== 'Completed' && p.status !== 'Cancelled')
+    .sort((a, b) => new Date(a.createdAt || a.startDate) - new Date(b.createdAt || b.startDate));
 
   const previewRemaining = payingPlan
     ? Math.max(0, Math.round((payingPlan.remainingAmount - (parseFloat(payForm.amount) || 0)) * 100) / 100)
@@ -139,14 +147,26 @@ export default function RetailerLedger() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={fetchLedger}
-          className="btn-secondary !px-2.5"
-          title="Refresh Ledger"
-        >
-          <RefreshCw className={`w-4 h-4 ${loadingLedger ? 'animate-spin' : ''}`} />
-        </button>
+        <div className="flex items-center gap-2">
+          {activePlans.length > 0 && (
+            <button
+              type="button"
+              onClick={() => openPayModal(activePlans[0])}
+              className="btn-primary"
+            >
+              <IndianRupee className="w-4 h-4" />
+              <span>Record Payment</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={fetchLedger}
+            className="btn-secondary !px-2.5"
+            title="Refresh Ledger"
+          >
+            <RefreshCw className={`w-4 h-4 ${loadingLedger ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
 
       {/* Ledger & EMI History Card */}
@@ -469,6 +489,69 @@ export default function RetailerLedger() {
             </div>
 
             <div className="space-y-3">
+              {activePlans.length > 1 && (
+                <div>
+                  <label className="block text-xs font-medium text-[#374151] mb-1">Apply Payment To Bill / Plan</label>
+                  <select
+                    value={payingPlan._id}
+                    onChange={(e) => {
+                      const nextPlan = activePlans.find((p) => p._id === e.target.value);
+                      if (nextPlan) openPayModal(nextPlan);
+                    }}
+                    className="input-saas w-full text-xs font-semibold"
+                  >
+                    {activePlans.map((p, i) => (
+                      <option key={p._id} value={p._id}>
+                        {p.billNo} — Remaining ₹{Number(p.remainingAmount || 0).toFixed(2)} {i === 0 ? '(Oldest)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const instAmt = Math.min(payingPlan.remainingAmount, payingPlan.installmentAmount || payingPlan.remainingAmount);
+                    setPayForm((f) => ({
+                      ...f,
+                      amount: String(instAmt),
+                      status: instAmt >= payingPlan.remainingAmount ? 'Completed' : 'Paid'
+                    }));
+                  }}
+                  className="px-2 py-1.5 rounded-md border border-[#E5E7EB] bg-[#F7F8FA] hover:bg-[#EEF3FF] text-[11px] font-semibold text-[#18202F]"
+                >
+                  Pay installment
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPayForm((f) => ({
+                      ...f,
+                      amount: String(payingPlan.remainingAmount),
+                      status: 'Completed'
+                    }));
+                  }}
+                  className="px-2 py-1.5 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[11px] font-semibold text-[#0F7B4F]"
+                >
+                  Pay full balance
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPayForm((f) => ({
+                      ...f,
+                      amount: '',
+                      status: 'Partial'
+                    }));
+                  }}
+                  className="px-2 py-1.5 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] text-[11px] font-semibold text-[#5B6474]"
+                >
+                  Other amount
+                </button>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-[#374151] mb-1">Payment Amount (₹) *</label>

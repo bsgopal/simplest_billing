@@ -178,6 +178,12 @@ router.post('/emi/:planId/pay', protect, async (req, res) => {
     const models = getTenantDb(req.customerCode);
     const plan = await models.RetailerEmiPlan.findById(req.params.planId);
     if (!plan) return res.status(404).json({ message: 'EMI plan not found' });
+    if (plan.status === 'Completed' || plan.status === 'Cancelled' || plan.remainingAmount <= 0) {
+      return res.status(400).json({ message: 'This EMI plan has no remaining balance' });
+    }
+    if (payAmount > plan.remainingAmount + 0.01) {
+      return res.status(400).json({ message: `Payment cannot exceed remaining balance (₹${plan.remainingAmount.toFixed(2)})` });
+    }
 
     const retailer = await models.Retailer.findById(plan.retailerId);
     if (!retailer) return res.status(404).json({ message: 'Retailer not found' });
@@ -209,6 +215,10 @@ router.post('/emi/:planId/pay', protect, async (req, res) => {
           }
         }
         if (inst.status === 'Paid') {
+          paidInstallmentsCount += 1;
+        } else if (newRemaining <= 0.01) {
+          inst.status = 'Paid';
+          inst.paidAt = paymentDate;
           paidInstallmentsCount += 1;
         } else if (!nextUnpaidDueDate) {
           nextUnpaidDueDate = inst.dueDate;

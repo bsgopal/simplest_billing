@@ -19,12 +19,18 @@ async function generateBillNo(models, isWithoutGst = false) {
 
 function addFrequencyInterval(baseDate, frequency, step) {
   const d = new Date(baseDate);
-  if (frequency === 'weekly') {
+  if (frequency === 'daily') {
+    d.setDate(d.getDate() + step);
+  } else if (frequency === 'weekly') {
     d.setDate(d.getDate() + step * 7);
   } else if (frequency === 'biweekly') {
     d.setDate(d.getDate() + step * 14);
   } else {
+    const origDay = d.getDate();
+    d.setDate(1);
     d.setMonth(d.getMonth() + step);
+    const lastDayOfTargetMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(origDay, lastDayOfTargetMonth));
   }
   return d;
 }
@@ -247,7 +253,7 @@ router.post('/', protect, async (req, res) => {
         const downPayment = Math.min(grandTotal, nonCreditPaid);
         const emiPrincipal = Math.max(0, Math.round((grandTotal - downPayment) * 100) / 100);
         const instCount = Math.max(1, parseInt(emiConfig?.installmentCount, 10) || 4);
-        const frequency = ['weekly', 'biweekly', 'monthly'].includes(emiConfig?.frequency)
+        const frequency = ['daily', 'weekly', 'biweekly', 'monthly'].includes(emiConfig?.frequency)
           ? emiConfig.frequency
           : 'weekly';
         const firstDueDate = emiConfig?.startDate ? new Date(emiConfig.startDate) : addFrequencyInterval(new Date(), frequency, 1);
@@ -482,7 +488,42 @@ router.post('/:id/cancel', protect, authorize('owner'), async (req, res) => {
       }
     }
 
-    if (bill.payments?.credit > 0 && bill.customer?.customerId) {
+    if (bill.customerType === 'RETAILER' && bill.retailer?.retailerId) {
+      const retailer = await models.Retailer.findById(bill.retailer.retailerId);
+      let reverseDue = 0;
+
+      if (bill.emiPlanId) {
+        const plan = await models.RetailerEmiPlan.findById(bill.emiPlanId);
+        if (plan && plan.status !== 'Cancelled') {
+          reverseDue = Number(plan.remainingAmount || 0);
+          plan.remainingAmount = 0;
+          plan.nextDueDate = null;
+          plan.status = 'Cancelled';
+          await plan.save();
+        }
+      }
+
+      if (retailer && reverseDue > 0) {
+        const newBal = Math.max(0, Math.round(((retailer.balanceDue || 0) - reverseDue) * 100) / 100);
+        await models.Retailer.findByIdAndUpdate(retailer._id, { balanceDue: newBal });
+        await models.RetailerLedger.create({
+          retailerId: retailer._id,
+          date: new Date(),
+          type: 'Return',
+          billId: bill._id,
+          billNo: bill.billNo,
+          emiPlanId: bill.emiPlanId || null,
+          particulars: `Cancelled Bill ${bill.billNo}`,
+          debit: 0,
+          credit: reverseDue,
+          balance: newBal,
+          mode: 'Reverse',
+          collectedBy: req.user?.name || 'Owner',
+          status: 'Cancelled',
+          note: reason
+        });
+      }
+    } else if (bill.payments?.credit > 0 && bill.customer?.customerId) {
       const cust = await models.Customer.findById(bill.customer.customerId);
       if (cust) {
         const newBal = Math.max(0, (cust.balanceDue || 0) - bill.payments.credit);

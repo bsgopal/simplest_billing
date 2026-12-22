@@ -12,6 +12,69 @@ export const languageList = [
   { code: 'ml', label: 'Malayalam', native: 'മലയാളം', itc: 'ml-t-i0-und' }
 ];
 
+export const uiTranslations = {
+  en: {
+    customers: 'Customers',
+    addCustomer: 'Add customer',
+    retailers: 'Retailers',
+    createRetailer: 'Create Retailer',
+    all: 'All',
+    withDues: 'With dues',
+    emiDue: 'EMI due',
+    overdue: 'Overdue'
+  },
+  ta: {
+    customers: 'வாடிக்கையாளர்கள்',
+    addCustomer: 'வாடிக்கையாளரைச் சேர்க்கவும்',
+    retailers: 'சில்லறை வியாபாரிகள்',
+    createRetailer: 'வியாபாரியை உருவாக்கு',
+    all: 'அனைத்தும்',
+    withDues: 'நிலுவை உள்ளவை',
+    emiDue: 'EMI நிலுவை',
+    overdue: 'காலதாமதமானது'
+  },
+  hi: {
+    customers: 'ग्राहक',
+    addCustomer: 'ग्राहक जोड़ें',
+    retailers: 'खुदरा विक्रेता',
+    createRetailer: 'रिटेलर बनाएं',
+    all: 'सभी',
+    withDues: 'बकाया वाले',
+    emiDue: 'EMI बकाया',
+    overdue: 'अतिदेय'
+  },
+  te: {
+    customers: 'కస్టమర్లు',
+    addCustomer: 'కస్టమర్‌ను జోడించండి',
+    retailers: 'రిటైలర్లు',
+    createRetailer: 'రిటైలర్‌ను సృష్టించండి',
+    all: 'అన్నీ',
+    withDues: 'బాకీ ఉన్నవారు',
+    emiDue: 'EMI బాకీ',
+    overdue: 'గడువు దాటినవి'
+  },
+  kn: {
+    customers: 'ಗ್ರಾಹಕರು',
+    addCustomer: 'ಗ್ರಾಹಕರನ್ನು ಸೇರಿಸಿ',
+    retailers: 'ರಿಟೇಲರ್‌ಗಳು',
+    createRetailer: 'ರಿಟೇಲರ್ ರಚಿಸಿ',
+    all: 'ಎಲ್ಲಾ',
+    withDues: 'ಬಾಕಿ ಇರುವವರು',
+    emiDue: 'EMI ಬಾಕಿ',
+    overdue: 'ಅವಧಿ ಮೀರಿದೆ'
+  },
+  ml: {
+    customers: 'ഉപഭോക്താക്കൾ',
+    addCustomer: 'ഉപഭോക്താവിനെ ചേർക്കുക',
+    retailers: 'റീട്ടെയിലർമാർ',
+    createRetailer: 'റീട്ടെയിലറെ ചേർക്കുക',
+    all: 'എല്ലാം',
+    withDues: 'കുടിശ്ശികയുള്ളവർ',
+    emiDue: 'EMI കുടിശ്ശിക',
+    overdue: 'കാലാവധി കഴിഞ്ഞത്'
+  }
+};
+
 export function LanguageProvider({ children }) {
   const [currentLang, setCurrentLang] = useState(() => {
     return localStorage.getItem('simple_billing_lang') || 'ta';
@@ -106,6 +169,10 @@ export function LanguageProvider({ children }) {
     return item.name || defaultName;
   };
 
+  const t = (key, fallback = '') => {
+    return uiTranslations[currentLang]?.[key] || uiTranslations.en[key] || fallback || key;
+  };
+
   return (
     <LanguageContext.Provider value={{
       currentLang,
@@ -116,7 +183,8 @@ export function LanguageProvider({ children }) {
       languageList,
       getLanguageInfo,
       transliterateWord,
-      getLocalizedName
+      getLocalizedName,
+      t
     }}>
       {children}
     </LanguageContext.Provider>

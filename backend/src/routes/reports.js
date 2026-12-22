@@ -4,13 +4,31 @@ import { protect } from '../middleware/auth.js';
 
 const router = express.Router();
 
+function getIstDateKey(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date(d));
+}
+
+function getIstRange(startStr, endStr) {
+  const today = getIstDateKey();
+  const s = startStr || today;
+  const e = endStr || today;
+  return {
+    $gte: new Date(`${s}T00:00:00.000+05:30`),
+    $lte: new Date(`${e}T23:59:59.999+05:30`)
+  };
+}
+
 router.get('/dashboard', protect, async (req, res) => {
   try {
     const models = getTenantDb(req.customerCode);
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date();
-    end.setHours(23, 59, 59, 999);
+    const todayRange = getIstRange();
+    const start = todayRange.$gte;
+    const end = todayRange.$lte;
 
     const todayBills = await models.Bill.find({
       date: { $gte: start, $lte: end },
@@ -64,20 +82,16 @@ router.get('/sales', protect, async (req, res) => {
     const query = { status: { $ne: 'Cancelled' } };
     if (startDate || endDate) {
       query.date = {};
-      if (startDate) query.date.$gte = new Date(startDate);
-      if (endDate) {
-        const e = new Date(endDate);
-        e.setHours(23, 59, 59, 999);
-        query.date.$lte = e;
-      }
+      if (startDate) query.date.$gte = new Date(`${startDate}T00:00:00.000+05:30`);
+      if (endDate) query.date.$lte = new Date(`${endDate}T23:59:59.999+05:30`);
     }
 
     const bills = await models.Bill.find(query).sort({ date: -1 });
 
-    // Aggregate by day
+    // Aggregate by day in Asia/Kolkata
     const dayMap = {};
     for (const b of bills) {
-      const d = b.date.toISOString().split('T')[0];
+      const d = getIstDateKey(b.date);
       if (!dayMap[d]) {
         dayMap[d] = { date: d, bills: 0, sales: 0, discount: 0, netSales: 0 };
       }
@@ -101,23 +115,7 @@ router.get('/summary', protect, async (req, res) => {
     const { startDate, endDate } = req.query;
     const models = getTenantDb(req.customerCode);
 
-    const dateFilter = {};
-    if (startDate) {
-      dateFilter.$gte = new Date(startDate);
-    } else {
-      const d = new Date();
-      d.setHours(0, 0, 0, 0);
-      dateFilter.$gte = d;
-    }
-    if (endDate) {
-      const e = new Date(endDate);
-      e.setHours(23, 59, 59, 999);
-      dateFilter.$lte = e;
-    } else {
-      const e = new Date();
-      e.setHours(23, 59, 59, 999);
-      dateFilter.$lte = e;
-    }
+    const dateFilter = getIstRange(startDate, endDate);
 
     const billQuery = {
       date: dateFilter,

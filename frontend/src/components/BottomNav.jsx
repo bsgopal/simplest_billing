@@ -91,7 +91,7 @@ export default function BottomNav() {
   return (
     <>
       {/* Mobile Bottom Navigation Bar (md:hidden) - Flat, Non-overlapping, Clean */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-[#D8DEE9] shadow-[0_-4px_12px_rgba(15,23,42,0.08)] z-40 px-1.5 py-1 flex items-center justify-between gap-1 safe-area-pb">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#131C31]/95 backdrop-blur-md border-t border-[#E5E7EB] dark:border-[#25324D] shadow-[0_-4px_12px_rgba(15,23,42,0.08)] z-40 px-1.5 py-1 flex items-center justify-between gap-1 safe-area-pb">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = location.pathname === item.path;
@@ -101,7 +101,7 @@ export default function BottomNav() {
               <button
                 key={item.label}
                 onClick={() => handleNavClick(item.path)}
-                className="flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-lg bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-semibold transition active:scale-95"
+                className="flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-lg bg-[#2454D6] hover:bg-[#1D44B8] text-white font-semibold transition active:scale-95"
               >
                 <Icon className="w-4 h-4 shrink-0" />
                 <span className="text-[9px] sm:text-[10px] font-semibold leading-none mt-1 truncate max-w-full">{item.label}</span>
@@ -114,7 +114,7 @@ export default function BottomNav() {
               key={item.label}
               onClick={() => handleNavClick(item.path)}
               className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition ${
-                isActive ? 'text-[#5B5CE6] font-semibold' : 'text-[#6B7280] hover:text-[#111827] font-medium'
+                isActive ? 'text-[#2454D6] font-semibold' : 'text-[#5B6474] hover:text-[#18202F] font-medium'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -127,7 +127,7 @@ export default function BottomNav() {
         <button
           onClick={() => setDrawerOpen(true)}
           className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition ${
-            drawerOpen ? 'text-[#5B5CE6] font-semibold' : 'text-[#6B7280] hover:text-[#111827] font-medium'
+            drawerOpen ? 'text-[#2454D6] font-semibold' : 'text-[#5B6474] hover:text-[#18202F] font-medium'
           }`}
         >
           <Menu className="w-4 h-4 shrink-0" />
@@ -174,12 +174,12 @@ export default function BottomNav() {
                             onClick={() => handleNavClick(item.path)}
                             className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] transition ${
                               isActive
-                                ? 'bg-[#EEF2FF] text-[#4F46E5] font-semibold'
-                                : 'text-[#374151] hover:bg-[#F5F6F8] font-medium'
+                                ? 'bg-[#EEF3FF] text-[#2454D6] font-semibold'
+                                : 'text-[#18202F] hover:bg-[#F3F4F6] font-medium'
                             }`}
                           >
                             <div className="flex items-center gap-2.5">
-                              <ItemIcon className={`w-4 h-4 ${isActive ? 'text-[#5B5CE6]' : 'text-[#9CA3AF]'}`} />
+                              <ItemIcon className={`w-4 h-4 ${isActive ? 'text-[#2454D6]' : 'text-[#5B6474]'}`} />
                               <span>{item.label}</span>
                             </div>
 

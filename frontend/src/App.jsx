@@ -33,30 +33,41 @@ function ProtectedLayout() {
   const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
   const isDashboard = location.pathname === '/';
+  const isBilling = location.pathname === '/billing';
   const isProducts = location.pathname === '/items';
   const isCategories = location.pathname === '/categories';
   const isStock = location.pathname === '/stock';
-  const useDashShell = isDashboard || isProducts || isCategories || isStock;
+  const useDashShell = isDashboard || isProducts || isCategories || isStock || isBilling;
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
-    return window.innerWidth < 1280;
+    if (window.innerWidth < 1024) return true;
+    return localStorage.getItem('simple_billing_sidebar_collapsed') === 'true';
   });
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
-  // Sync default rail/collapse behavior across tablet/laptop/stock-inward breakpoints
+  // Expanded (240px) by default on >= 1024px (remembers user collapse), rail below 1024px
   useEffect(() => {
-    if (location.pathname === '/stock') {
-      setSidebarCollapsed(true);
-    }
     const handleResize = () => {
-      if (window.innerWidth >= 768 && window.innerWidth < 1280) {
+      if (window.innerWidth < 1024) {
         setSidebarCollapsed(true);
+      } else {
+        setSidebarCollapsed(localStorage.getItem('simple_billing_sidebar_collapsed') === 'true');
       }
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [location.pathname]);
+  }, []);
+
+  const handleToggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+        localStorage.setItem('simple_billing_sidebar_collapsed', String(next));
+      }
+      return next;
+    });
+  };
 
   if (loading) {
     return (
@@ -77,11 +88,11 @@ function ProtectedLayout() {
   return (
     <div
       className={`min-h-[100dvh] flex flex-col ${
-        isStock
+        isStock || isBilling
           ? 'dash-page-bg dash-shell lg:h-[100dvh] lg:overflow-hidden'
           : useDashShell
           ? 'dash-page-bg dash-shell [@media(min-width:1280px)_and_(min-height:700px)]:h-[100dvh] [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden'
-          : 'bg-[#E8F6F8] text-[#071921] font-sans'
+          : 'dash-page-bg dash-shell bg-[#F7F8FA] text-[#18202F]'
       }`}
     >
       <Header
@@ -91,13 +102,13 @@ function ProtectedLayout() {
       <div className="flex flex-1 min-h-0">
         <Sidebar
           collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+          onToggleCollapse={handleToggleSidebar}
           mobileOpen={mobileDrawerOpen}
           onCloseMobile={() => setMobileDrawerOpen(false)}
         />
         <main
           className={
-            isStock
+            isStock || isBilling
               ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto lg:overflow-hidden'
               : useDashShell
               ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden'

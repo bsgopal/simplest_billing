@@ -1303,7 +1303,7 @@ export default function StockInward() {
               type="button"
               onClick={mainMode === 'sheet' ? handleSaveRateSheet : handleBulkCommitStock}
               disabled={activeBottomCount === 0 || isSavingAny}
-              className="dash-btn-flat h-[36px] px-4 rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[13px] font-semibold disabled:opacity-40 inline-flex items-center gap-1.5 transition active:scale-[0.98]"
+              className="dash-btn-flat h-[36px] px-4 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold disabled:opacity-40 inline-flex items-center gap-1.5 transition active:scale-[0.98]"
             >
               <Save className="w-4 h-4" />
               <span>{isSavingAny ? 'Saving...' : 'Save stock'}</span>
@@ -1415,7 +1415,7 @@ export default function StockInward() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="dash-btn-flat h-[36px] px-4 rounded-[6px] bg-[#F2A900] text-[#14213D] text-[13px] font-semibold"
+                className="dash-btn-flat h-[36px] px-4 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold"
               >
                 {submitting ? 'Creating...' : 'Create product'}
               </button>
@@ -1462,7 +1462,7 @@ export default function StockInward() {
                 handleSheetRowChange(keypadTarget.itemId, keypadTarget.field, keypadTarget.value);
                 setKeypadTarget(null);
               }}
-              className="dash-btn-flat w-full h-[44px] rounded-[6px] bg-[#F2A900] text-[#14213D] text-[14px] font-semibold"
+              className="dash-btn-flat w-full h-[44px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[14px] font-semibold"
             >
               Done
             </button>

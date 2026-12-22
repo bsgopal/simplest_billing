@@ -537,7 +537,7 @@ export default function PaymentModal({ onClose, onSuccess }) {
             type="button"
             onClick={() => handleSubmit(true, false)}
             disabled={saving}
-            className="py-3 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-98"
+            className="py-3 bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-98"
           >
             <Printer className="w-4 h-4" />
             <span>Save &amp; Print</span>
@@ -547,7 +547,7 @@ export default function PaymentModal({ onClose, onSuccess }) {
             type="button"
             onClick={() => handleSubmit(false, true)}
             disabled={saving}
-            className="py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow-md shadow-emerald-600/30 active:scale-98"
+            className="py-3 bg-[#0F7B4F] hover:bg-[#0B613E] disabled:opacity-50 text-white font-semibold rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-98"
           >
             <span className="text-sm">📲</span>
             <span>Save &amp; WhatsApp</span>

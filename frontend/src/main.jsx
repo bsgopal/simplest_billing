@@ -29,11 +29,33 @@ if (import.meta.env.VITE_API_URL) {
   axios.defaults.baseURL = cleanUrl.endsWith('/api') ? cleanUrl.slice(0, -4) : cleanUrl;
 }
 
+// Helper to resolve active tenant code from URL, localStorage, or JWT payload
+function resolveClientCustomerCode(token) {
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlCode = urlParams.get('tenant') || urlParams.get('code') || urlParams.get('customerCode') || urlParams.get('clientId');
+    if (urlCode && urlCode.trim() && urlCode.trim().toLowerCase() !== 'default') {
+      return urlCode.trim().toLowerCase();
+    }
+    const stored = localStorage.getItem('simple_billing_customer_code');
+    if (stored && stored.trim() && stored.trim().toLowerCase() !== 'default') {
+      return stored.trim().toLowerCase();
+    }
+    if (token && token.includes('.')) {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      if (payload?.customerCode && String(payload.customerCode).toLowerCase() !== 'default') {
+        return String(payload.customerCode).trim().toLowerCase();
+      }
+    }
+  } catch {}
+  return 'default';
+}
+
 // Global Axios configuration to ensure Authorization and Tenant headers are always attached
 axios.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('simple_billing_token');
-    const customerCode = localStorage.getItem('simple_billing_customer_code') || 'default';
+    const customerCode = resolveClientCustomerCode(token);
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
     }

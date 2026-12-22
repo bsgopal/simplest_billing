@@ -124,7 +124,7 @@ export default function Header() {
 
   return (
     <>
-      <header className="h-[53px] bg-white text-[#111827] border-b border-[#EAECEF] sticky top-0 z-40 px-3 sm:px-5 flex items-center justify-between">
+      <header className="h-[54px] bg-white text-[#090D16] border-b border-[#D8DEE9] shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08)] sticky top-0 z-40 px-3 sm:px-5 flex items-center justify-between">
         {/* Left: Brand, History Chevrons & Breadcrumb */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <div className="flex items-center gap-2 cursor-pointer shrink-0" onClick={() => navigate('/')}>

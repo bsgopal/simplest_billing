@@ -91,7 +91,7 @@ export default function BottomNav() {
   return (
     <>
       {/* Mobile Bottom Navigation Bar (md:hidden) - Flat, Non-overlapping, Clean */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-[#EAECEF] z-40 px-1.5 py-1 flex items-center justify-between gap-1 safe-area-pb">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-[#D8DEE9] shadow-[0_-4px_12px_rgba(15,23,42,0.08)] z-40 px-1.5 py-1 flex items-center justify-between gap-1 safe-area-pb">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = location.pathname === item.path;

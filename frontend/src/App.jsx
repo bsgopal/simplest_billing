@@ -49,7 +49,7 @@ function ProtectedLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFC] text-[#111827] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#F4F6FA] text-[#090D16] flex flex-col font-sans">
       <Header />
       <div className="flex flex-1">
         <Sidebar />

@@ -391,6 +391,112 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
 
+/* Enterprise Dashboard & Shell Tokens (Scoped) */
+:root {
+  --dash-sidebar: #14213D;
+  --dash-page: #F3F5F8;
+  --dash-surface: #FFFFFF;
+  --dash-surface-hover: #F8FAFC;
+  --dash-border: #E2E6ED;
+  --dash-text: #18202F;
+  --dash-text-secondary: #5B6474;
+  --dash-link: #2454D6;
+  --dash-cta: #F2A900;
+  --dash-cta-hover: #D99700;
+  --dash-cta-text: #14213D;
+  --dash-success: #0F7B4F;
+  --dash-danger: #C42B2B;
+}
+
+html.dark {
+  --dash-sidebar: #0D1528;
+  --dash-page: #0B111E;
+  --dash-surface: #131C31;
+  --dash-surface-hover: #1B2742;
+  --dash-border: #25324D;
+  --dash-text: #F1F5F9;
+  --dash-text-secondary: #94A3B8;
+  --dash-link: #60A5FA;
+  --dash-cta: #F2A900;
+  --dash-cta-hover: #E09C00;
+  --dash-cta-text: #14213D;
+  --dash-success: #34D399;
+  --dash-danger: #F87171;
+}
+
+.dash-shell {
+  font-family: "Noto Sans", "Noto Sans Tamil", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Kannada", "Noto Sans Malayalam", sans-serif;
+}
+
+/* Override global light-aqua !important rules ONLY inside the new Header, Sidebar, and Dashboard */
+html:not(.dark) .dash-header,
+html.dark .dash-header {
+  background-color: var(--dash-surface) !important;
+  border-color: var(--dash-border) !important;
+  color: var(--dash-text) !important;
+  box-shadow: none !important;
+}
+
+html:not(.dark) .dash-sidebar,
+html.dark .dash-sidebar {
+  background-color: var(--dash-sidebar) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+
+html:not(.dark) .dash-page-bg,
+html.dark .dash-page-bg {
+  background-color: var(--dash-page) !important;
+  color: var(--dash-text) !important;
+}
+
+html:not(.dark) .dash-card,
+html.dark .dash-card {
+  background-color: var(--dash-surface) !important;
+  border-color: var(--dash-border) !important;
+  color: var(--dash-text) !important;
+  box-shadow: none !important;
+}
+
+html:not(.dark) .dash-card-clickable:hover,
+html.dark .dash-card-clickable:hover {
+  box-shadow: 0 8px 20px -4px rgba(24, 32, 47, 0.1) !important;
+}
+
+html.dark .dash-card-clickable:hover {
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45) !important;
+}
+
+html:not(.dark) .dash-dropdown,
+html.dark .dash-dropdown {
+  background-color: var(--dash-surface) !important;
+  border-color: var(--dash-border) !important;
+  color: var(--dash-text) !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 4px 10px -2px rgba(15, 23, 42, 0.08) !important;
+}
+
+html:not(.dark) .dash-text-primary,
+html.dark .dash-text-primary {
+  color: var(--dash-text) !important;
+}
+
+html:not(.dark) .dash-text-secondary,
+html.dark .dash-text-secondary {
+  color: var(--dash-text-secondary) !important;
+}
+
+html:not(.dark) .dash-btn-flat,
+html.dark .dash-btn-flat {
+  box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-animate-none {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 /* Thermal Printer Styling (Always crisp black on white) */
 @media print {
   html.dark body,

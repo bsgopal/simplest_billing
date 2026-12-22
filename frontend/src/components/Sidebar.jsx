@@ -1,32 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  Receipt, 
-  History, 
-  Package, 
+import { motion, MotionConfig } from 'motion/react';
+import {
+  LayoutDashboard,
+  Receipt,
+  History,
+  Package,
   Barcode,
   Layers,
-  Users, 
-  Truck, 
-  ShoppingBag, 
-  TrendingDown, 
-  BarChart3, 
-  SunMoon, 
+  Users,
+  Truck,
+  ShoppingBag,
+  TrendingDown,
+  BarChart3,
+  SunMoon,
   Settings,
   Store,
   CalendarClock,
   ChevronDown,
-  ChevronRight,
-  Folder,
-  FolderOpen
+  PanelLeftClose,
+  PanelLeftOpen,
+  X
 } from 'lucide-react';
 
-export default function Sidebar() {
+export default function Sidebar({
+  collapsed = false,
+  onToggleCollapse,
+  mobileOpen = false,
+  onCloseMobile
+}) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Menu structure organized in hierarchical tree format
   const menuGroups = [
     {
       id: 'main',
@@ -37,180 +42,323 @@ export default function Sidebar() {
     },
     {
       id: 'inventory',
-      label: 'Products & Inventory',
+      label: 'Products & inventory',
       icon: Package,
-      badge: 'Catalog',
       children: [
-        { label: 'Products Master', icon: Package, path: '/items', isBranch: true },
-        { label: 'Categories & Units', icon: Layers, path: '/categories', isBranch: true },
-        { label: 'Stock Inward (Scan)', icon: Barcode, path: '/stock', badge: 'Live', isLast: true }
+        { label: 'Products master', icon: Package, path: '/items' },
+        { label: 'Categories & units', icon: Layers, path: '/categories' },
+        { label: 'Stock inward', icon: Barcode, path: '/stock', badge: 'Live' }
       ]
     },
     {
       id: 'billing',
-      label: 'Sales & Invoices',
+      label: 'Sales & invoices',
       icon: Receipt,
-      badge: 'POS',
       children: [
-        { label: 'New Bill (Easy POS)', icon: Receipt, path: '/billing', badge: 'Fast', isBranch: true },
-        { label: 'Bills History', icon: History, path: '/bills', isBranch: true },
-        { label: 'Day Close Tally', icon: SunMoon, path: '/day-close', isLast: true }
+        { label: 'New bill', icon: Receipt, path: '/billing', badge: 'POS' },
+        { label: 'Bills history', icon: History, path: '/bills' },
+        { label: 'Day close tally', icon: SunMoon, path: '/day-close' }
       ]
     },
     {
       id: 'parties',
-      label: 'Parties & Ledger',
+      label: 'Parties & ledger',
       icon: Users,
       children: [
-        { label: 'Customers & Ledger', icon: Users, path: '/customers', isBranch: true },
-        { label: 'Retailers', icon: Store, path: '/retailers', isBranch: true },
-        { label: 'Retailer Payment Ledger', icon: CalendarClock, path: '/retailer-ledger', badge: 'EMI', isBranch: true },
-        { label: 'Suppliers & Vendors', icon: Truck, path: '/suppliers', isBranch: true },
-        { label: 'Purchases Inward', icon: ShoppingBag, path: '/purchases', isLast: true }
+        { label: 'Customers & ledger', icon: Users, path: '/customers' },
+        { label: 'Retailers', icon: Store, path: '/retailers' },
+        { label: 'Retailer ledger', icon: CalendarClock, path: '/retailer-ledger', badge: 'EMI' },
+        { label: 'Suppliers & vendors', icon: Truck, path: '/suppliers' },
+        { label: 'Purchases inward', icon: ShoppingBag, path: '/purchases' }
       ]
     },
     {
       id: 'reports',
-      label: 'Accounts & Reports',
+      label: 'Accounts & reports',
       icon: BarChart3,
       children: [
-        { label: 'Sales & Tax Reports', icon: BarChart3, path: '/reports', isBranch: true },
-        { label: 'Daily Expenses', icon: TrendingDown, path: '/expenses', isLast: true }
+        { label: 'Sales & tax reports', icon: BarChart3, path: '/reports' },
+        { label: 'Daily expenses', icon: TrendingDown, path: '/expenses' }
       ]
     },
     {
       id: 'settings',
       isSingle: true,
-      label: 'Settings & Language',
+      label: 'Settings & language',
       icon: Settings,
       path: '/settings'
     }
   ];
 
-  // Default open state based on active path
-  const [openGroups, setOpenGroups] = useState(() => {
-    const initial = { inventory: true, billing: true };
-    return initial;
+  const [openGroups, setOpenGroups] = useState({
+    inventory: true,
+    billing: true
   });
 
-  // Auto-expand group if child path is active
+  // Auto-expand group containing active route
   useEffect(() => {
-    menuGroups.forEach(group => {
-      if (group.children && group.children.some(c => c.path === location.pathname)) {
-        setOpenGroups(prev => ({ ...prev, [group.id]: true }));
+    menuGroups.forEach((group) => {
+      if (group.children && group.children.some((c) => location.pathname === c.path || (c.path === '/retailer-ledger' && location.pathname.startsWith('/retailer-ledger')))) {
+        setOpenGroups((prev) => ({ ...prev, [group.id]: true }));
       }
     });
   }, [location.pathname]);
 
+  // Close mobile drawer on Escape & lock background scroll while open
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && onCloseMobile) {
+        onCloseMobile();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileOpen, onCloseMobile]);
+
   const toggleGroup = (groupId) => {
-    setOpenGroups(prev => ({
+    if (collapsed && onToggleCollapse) {
+      onToggleCollapse();
+      setOpenGroups((prev) => ({ ...prev, [groupId]: true }));
+      return;
+    }
+    setOpenGroups((prev) => ({
       ...prev,
       [groupId]: !prev[groupId]
     }));
   };
 
-  return (
-    <aside className="hidden md:flex flex-col w-[228px] lg:w-[240px] bg-[#DCF1F5] border-r border-[#A8DCE6] shadow-[3px_0_14px_-3px_rgba(8,145,178,0.12)] h-[calc(100vh-54px)] sticky top-[54px] px-2.5 py-3 select-none shrink-0">
-      <div className="space-y-2 flex-1 overflow-y-auto pr-0.5">
-        {menuGroups.map((group) => {
-          if (group.isSingle) {
-            const Icon = group.icon;
-            const isActive = location.pathname === group.path;
-            return (
-              <button
-                key={group.path}
-                onClick={() => navigate(group.path)}
-                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] transition-all ${
-                  isActive
-                    ? 'bg-[#F7FDFE] text-[#071921] font-semibold border border-[#7AC7D4] shadow-[0_2px_8px_rgba(8,145,178,0.15)]'
-                    : 'text-[#0F3642] hover:text-[#071921] hover:bg-[#F7FDFE]/80 hover:shadow-xs font-medium border border-transparent'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-[#5B5CE6]' : 'text-[#9CA3AF]'}`} strokeWidth={1.75} />
-                  <span>{group.label}</span>
-                </div>
-              </button>
-            );
-          }
+  const handleNavigate = (path) => {
+    navigate(path);
+    if (onCloseMobile) onCloseMobile();
+  };
 
-          const isOpen = openGroups[group.id];
-          const hasActiveChild = group.children.some(c => c.path === location.pathname);
-          const GroupIcon = group.icon;
+  const isPathActive = (path) => {
+    if (path === '/retailer-ledger') {
+      return location.pathname.startsWith('/retailer-ledger');
+    }
+    return location.pathname === path;
+  };
 
-          return (
-            <div key={group.id} className="pt-1">
-              {/* Section Header */}
-              <button
-                type="button"
-                onClick={() => toggleGroup(group.id)}
-                className="w-full flex items-center justify-between px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#9CA3AF] hover:text-[#6B7280] transition-colors"
-              >
-                <div className="flex items-center gap-1.5">
-                  <GroupIcon className={`w-3.5 h-3.5 ${hasActiveChild ? 'text-[#5B5CE6]' : 'text-[#9CA3AF]'}`} strokeWidth={1.75} />
-                  <span>{group.label}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {group.badge && (
-                    <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-md font-medium bg-[#EAECEF] text-[#6B7280]">
-                      {group.badge}
-                    </span>
+  const renderNavContent = (isCollapsedMode, isMobileDrawer = false) => (
+    <MotionConfig reducedMotion="user">
+      <div className="flex flex-col h-full">
+        {isMobileDrawer && (
+          <div className="h-[56px] px-4 border-b border-white/10 flex items-center justify-between shrink-0">
+            <span className="text-[14px] font-semibold text-white">Navigation</span>
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close navigation menu"
+              className="dash-btn-flat min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[6px] text-white/80 hover:text-white hover:bg-white/10 transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto px-2 py-3 space-y-1">
+          {menuGroups.map((group) => {
+            if (group.isSingle) {
+              const Icon = group.icon;
+              const active = isPathActive(group.path);
+              return (
+                <button
+                  key={group.path}
+                  type="button"
+                  onClick={() => handleNavigate(group.path)}
+                  title={isCollapsedMode ? group.label : undefined}
+                  aria-label={group.label}
+                  className={`dash-btn-flat relative w-full flex items-center ${
+                    isCollapsedMode ? 'justify-center px-0' : 'px-3 gap-2.5'
+                  } min-h-[44px] md:min-h-[38px] rounded-[6px] text-[13px] transition-colors active:scale-[0.98] ${
+                    active
+                      ? 'text-[#14213D] font-semibold'
+                      : 'text-white/80 hover:text-white hover:bg-white/10 font-medium'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={isMobileDrawer ? 'mobile-sidebar-active' : 'desktop-sidebar-active'}
+                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                      className="absolute inset-0 rounded-[6px] bg-white z-0"
+                    />
                   )}
-                  {isOpen ? (
-                    <ChevronDown className="w-3 h-3 text-[#9CA3AF]" />
-                  ) : (
-                    <ChevronRight className="w-3 h-3 text-[#9CA3AF]" />
+                  <Icon className={`w-4 h-4 shrink-0 relative z-10 ${active ? 'text-[#14213D]' : 'text-white/75'}`} strokeWidth={1.85} />
+                  {!isCollapsedMode && (
+                    <span className="truncate relative z-10">{group.label}</span>
                   )}
-                </div>
-              </button>
+                </button>
+              );
+            }
 
-              {/* Children */}
-              {isOpen && (
-                <div className="mt-0.5 space-y-0.5">
+            const isOpen = !!openGroups[group.id];
+            const hasActiveChild = group.children.some((c) => isPathActive(c.path));
+            const GroupIcon = group.icon;
+
+            if (isCollapsedMode) {
+              return (
+                <div key={group.id} className="pt-1 space-y-1 border-t border-white/10">
                   {group.children.map((child) => {
                     const ChildIcon = child.icon;
-                    const isChildActive = location.pathname === child.path;
-
+                    const active = isPathActive(child.path);
                     return (
                       <button
                         key={child.path}
-                        onClick={() => navigate(child.path)}
-                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition-all ${
-                          isChildActive
-                            ? 'bg-[#F7FDFE] text-[#071921] font-semibold border border-[#7AC7D4] shadow-[0_2px_8px_rgba(8,145,178,0.15)]'
-                            : 'text-[#0F3642] hover:text-[#071921] hover:bg-[#F7FDFE]/80 hover:shadow-xs font-medium border border-transparent'
+                        type="button"
+                        onClick={() => handleNavigate(child.path)}
+                        title={child.label}
+                        aria-label={child.label}
+                        className={`dash-btn-flat relative w-full flex items-center justify-center min-h-[38px] rounded-[6px] transition-colors active:scale-[0.98] ${
+                          active
+                            ? 'text-[#14213D]'
+                            : 'text-white/75 hover:text-white hover:bg-white/10'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <ChildIcon className={`w-4 h-4 shrink-0 ${isChildActive ? 'text-[#5B5CE6]' : 'text-[#9CA3AF]'}`} strokeWidth={1.75} />
-                          <span className="truncate">{child.label}</span>
-                        </div>
-
-                        {child.badge && (
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0 ${
-                            isChildActive ? 'bg-[#EEF2FF] text-[#4F46E5]' : 'bg-[#ECFDF5] text-[#059669]'
-                          }`}>
-                            {child.badge}
-                          </span>
+                        {active && (
+                          <motion.span
+                            layoutId={isMobileDrawer ? 'mobile-sidebar-active' : 'desktop-sidebar-active'}
+                            transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                            className="absolute inset-0 rounded-[6px] bg-white z-0"
+                          />
                         )}
+                        <ChildIcon className="w-4 h-4 shrink-0 relative z-10" strokeWidth={1.85} />
                       </button>
                     );
                   })}
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+              );
+            }
 
-      {/* Footer Info */}
-      <div className="pt-2.5 border-t border-[#EAECEF] text-[11px] text-[#6B7280] flex items-center justify-between px-2">
-        <span className="font-medium">Simple Billing</span>
-        <span className="text-[#059669] font-medium flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-          Online
-        </span>
+            return (
+              <div key={group.id} className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  className={`dash-btn-flat w-full flex items-center justify-between px-3 py-1.5 text-[12px] font-medium rounded-[6px] transition-colors ${
+                    hasActiveChild ? 'text-white' : 'text-white/65 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <GroupIcon className="w-3.5 h-3.5 shrink-0 text-white/60" strokeWidth={1.75} />
+                    <span className="truncate whitespace-nowrap">{group.label}</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 text-white/50 transition-transform duration-200 ${
+                      isOpen ? 'rotate-0' : '-rotate-90'
+                    }`}
+                  />
+                </button>
+
+                {/* Smooth 200ms CSS Grid Accordion */}
+                <div
+                  className={`grid transition-[grid-template-rows] duration-200 ease-out ${
+                    isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="mt-0.5 space-y-0.5 pl-1">
+                      {group.children.map((child) => {
+                        const ChildIcon = child.icon;
+                        const active = isPathActive(child.path);
+                        return (
+                          <button
+                            key={child.path}
+                            type="button"
+                            onClick={() => handleNavigate(child.path)}
+                            className={`dash-btn-flat relative w-full flex items-center justify-between px-2.5 min-h-[44px] md:min-h-[36px] rounded-[6px] text-[13px] transition-colors active:scale-[0.98] ${
+                              active
+                                ? 'text-[#14213D] font-semibold'
+                                : 'text-white/80 hover:text-white hover:bg-white/10 font-normal'
+                            }`}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId={isMobileDrawer ? 'mobile-sidebar-active' : 'desktop-sidebar-active'}
+                                transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                                className="absolute inset-0 rounded-[6px] bg-white z-0"
+                              />
+                            )}
+                            <span className="flex items-center gap-2.5 min-w-0 relative z-10">
+                              <ChildIcon className={`w-4 h-4 shrink-0 ${active ? 'text-[#14213D]' : 'text-white/70'}`} strokeWidth={1.75} />
+                              <span className="truncate">{child.label}</span>
+                            </span>
+                            {child.badge && (
+                              <span
+                                className={`relative z-10 text-[10px] px-1.5 py-0.5 rounded-[4px] font-semibold shrink-0 ${
+                                  active
+                                    ? 'bg-[#14213D]/10 text-[#14213D]'
+                                    : 'bg-white/10 text-white/90'
+                                }`}
+                              >
+                                {child.badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Bottom Footer: Online status + Collapse toggle */}
+        <div className={`px-3 py-2.5 border-t border-white/10 flex items-center ${isCollapsedMode ? 'justify-center flex-col gap-2' : 'justify-between'} shrink-0`}>
+          <div className="flex items-center gap-2 text-[12px] font-medium text-white/85" title="Online">
+            <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
+            {!isCollapsedMode && <span>Online</span>}
+          </div>
+
+          {!isMobileDrawer && onToggleCollapse && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              title={isCollapsedMode ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={isCollapsedMode ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="dash-btn-flat p-1.5 rounded-[6px] text-white/70 hover:text-white hover:bg-white/10 transition"
+            >
+              {isCollapsedMode ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
+          )}
+        </div>
       </div>
-    </aside>
+    </MotionConfig>
+  );
+
+  return (
+    <>
+      {/* Desktop / Tablet Sidebar (md+) */}
+      <aside
+        className={`dash-sidebar dash-shell hidden md:flex flex-col bg-[#14213D] dark:bg-[#0D1528] text-white border-r border-white/10 h-[calc(100dvh-56px)] sticky top-[56px] shrink-0 transition-[width] duration-200 select-none ${
+          collapsed ? 'w-[64px]' : 'w-[240px]'
+        }`}
+      >
+        {renderNavContent(collapsed, false)}
+      </aside>
+
+      {/* Mobile Drawer (< 768px) */}
+      {mobileOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-[1px] animate-in fade-in duration-150"
+            onClick={onCloseMobile}
+          />
+          {/* Drawer Panel */}
+          <aside className="dash-sidebar dash-shell relative z-10 w-[264px] max-w-[85vw] h-[100dvh] bg-[#14213D] dark:bg-[#0D1528] text-white shadow-2xl flex flex-col animate-in slide-in-from-left duration-200">
+            {renderNavContent(false, true)}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

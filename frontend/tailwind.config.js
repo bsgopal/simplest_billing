@@ -7,6 +7,17 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        dashboard: [
+          '"Noto Sans"',
+          '"Noto Sans Tamil"',
+          '"Noto Sans Devanagari"',
+          '"Noto Sans Telugu"',
+          '"Noto Sans Kannada"',
+          '"Noto Sans Malayalam"',
+          'sans-serif'
+        ],
+      },
       colors: {
         brand: {
           50: '#EEF2FF',

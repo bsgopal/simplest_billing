@@ -1,21 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { 
-  Package, 
-  Plus, 
-  Search, 
-  Edit3, 
-  SlidersHorizontal, 
-  AlertTriangle, 
-  CheckCircle, 
+import { motion, MotionConfig } from 'motion/react';
+import {
+  Package,
+  Plus,
+  Search,
+  Edit3,
+  AlertTriangle,
   X,
   Star,
   Barcode,
   Layers,
   Globe,
   Trash2,
-  Printer
+  Printer,
+  MoreVertical,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  SlidersHorizontal,
+  RotateCcw,
+  AlertCircle
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
@@ -23,32 +32,52 @@ import TransliterateInput from '../components/TransliterateInput';
 import BarcodeStockModal from '../components/BarcodeStockModal';
 import BarcodeCheatSheetModal from '../components/BarcodeCheatSheetModal';
 
+function formatInr(val) {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(Number(val || 0));
+}
+
+const PAGE_SIZE = 25;
+
 export default function Items() {
   const { currentLang, transliterateWord } = useLanguage();
-  const { toast, confirm, prompt } = useToast();
+  const { toast, confirm } = useToast();
+
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [units, setUnits] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
+
+  // Toolbar filters, sort & pagination (preserved across edits)
   const [search, setSearch] = useState('');
   const [selectedCat, setSelectedCat] = useState('All');
+  const [stockFilter, setStockFilter] = useState('all'); // 'all' | 'low' | 'out'
+  const [sortBy, setSortBy] = useState('name'); // 'name' | 'price' | 'stock'
+  const [sortDir, setSortDir] = useState('asc'); // 'asc' | 'desc'
+  const [page, setPage] = useState(1);
 
-  // Edit/Add modal
+  // Row menus & tablet expandable rows
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [expandedRowId, setExpandedRowId] = useState(null);
+
+  // Add / Edit Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [savingItem, setSavingItem] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
   const [showTranslations, setShowTranslations] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
-    translations: {
-      ta: '',
-      hi: '',
-      te: '',
-      kn: '',
-      ml: ''
-    },
+    translations: { ta: '', hi: '', te: '', kn: '', ml: '' },
     code: '',
     barcode: '',
-    category: 'General',
+    category: '',
     unit: 'pcs',
     purchasePrice: 0,
     mrp: 0,
@@ -84,23 +113,31 @@ export default function Items() {
   const [adjustQty, setAdjustQty] = useState('');
   const [adjustReason, setAdjustReason] = useState('Damaged / Spoiled');
   const [adjustNote, setAdjustNote] = useState('');
+  const [savingAdjust, setSavingAdjust] = useState(false);
 
-  // Barcode Fast Stock Entry modal
   const [barcodeStockModalOpen, setBarcodeStockModalOpen] = useState(false);
   const [cheatSheetModalOpen, setCheatSheetModalOpen] = useState(false);
+  const abortRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   const fetchItems = async () => {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
+    setFetchError('');
     try {
       const [itemsRes, metaRes] = await Promise.all([
-        axios.get(`/api/items?search=${search}&category=${selectedCat}`),
-        axios.get('/api/items/categories-units')
+        axios.get('/api/items?active=true', { signal: controller.signal, timeout: 12000 }),
+        axios.get('/api/items/categories-units', { signal: controller.signal, timeout: 12000 })
       ]);
-      setItems(itemsRes.data || []);
+      setItems(Array.isArray(itemsRes.data) ? itemsRes.data : []);
       setCategories(metaRes.data?.categories || []);
       setUnits(metaRes.data?.units || []);
     } catch (err) {
-      console.error('Error fetching items:', err);
+      if (axios.isCancel?.(err) || err.name === 'CanceledError') return;
+      setFetchError(err.response?.data?.message || 'Unable to load products. Please check your connection and retry.');
     } finally {
       setLoading(false);
     }
@@ -108,23 +145,92 @@ export default function Items() {
 
   useEffect(() => {
     fetchItems();
-  }, [selectedCat]);
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
+  }, []);
+
+  // Show low-stock filter and badges only if any product has a configured stock limit > 0
+  const hasStockLimits = useMemo(
+    () => items.some((it) => Number(it.lowStockLevel) > 0),
+    [items]
+  );
+
+  // Filtered + sorted list across ALL products
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const filtered = items.filter((it) => {
+      if (selectedCat !== 'All' && it.category !== selectedCat) return false;
+
+      if (stockFilter === 'out' && (Number(it.currentStock) || 0) > 0) return false;
+      if (stockFilter === 'low') {
+        const limit = Number(it.lowStockLevel) || 0;
+        const stock = Number(it.currentStock) || 0;
+        if (!(limit > 0 && stock <= limit)) return false;
+      }
+
+      if (!q) return true;
+      const matchName = (it.name || '').toLowerCase().includes(q);
+      const matchCode = (it.code || '').toLowerCase().includes(q);
+      const matchBarcode = (it.barcode || '').toLowerCase().includes(q);
+      const matchBarcodes = Array.isArray(it.barcodes) && it.barcodes.some((b) => String(b).toLowerCase().includes(q));
+      const matchTrans = it.translations && Object.values(it.translations).some((t) => t && String(t).toLowerCase().includes(q));
+      return matchName || matchCode || matchBarcode || matchBarcodes || matchTrans;
+    });
+
+    const sorted = [...filtered].sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === 'name') {
+        cmp = getItemDisplayName(a).localeCompare(getItemDisplayName(b));
+      } else if (sortBy === 'price') {
+        cmp = (Number(a.sellingPrice) || 0) - (Number(b.sellingPrice) || 0);
+      } else if (sortBy === 'stock') {
+        cmp = (Number(a.currentStock) || 0) - (Number(b.currentStock) || 0);
+      }
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+
+    return sorted;
+  }, [items, search, selectedCat, stockFilter, sortBy, sortDir, currentLang]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredItems.slice(start, start + PAGE_SIZE);
+  }, [filteredItems, safePage]);
+
+  const toggleSort = (col) => {
+    if (sortBy === col) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortDir('asc');
+    }
+    setPage(1);
+  };
+
+  const updateFormField = (patch) => {
+    setFormData((prev) => ({ ...prev, ...patch }));
+    setIsDirty(true);
+    setFormErrors((prev) => {
+      const next = { ...prev };
+      Object.keys(patch).forEach((k) => delete next[k]);
+      return next;
+    });
+  };
 
   const handleOpenAdd = () => {
     setEditingItem(null);
     setShowTranslations(false);
+    setIsDirty(false);
+    setFormErrors({});
     setFormData({
       name: '',
-      translations: {
-        ta: '',
-        hi: '',
-        te: '',
-        kn: '',
-        ml: ''
-      },
+      translations: { ta: '', hi: '', te: '', kn: '', ml: '' },
       code: '',
       barcode: '',
-      category: '',
+      category: categories[0] || '',
       unit: units.length > 0 ? (typeof units[0] === 'string' ? units[0] : units[0].name) : 'pcs',
       purchasePrice: 0,
       mrp: 0,
@@ -140,7 +246,10 @@ export default function Items() {
   };
 
   const handleOpenEdit = (it) => {
+    setOpenMenuId(null);
     setEditingItem(it);
+    setIsDirty(false);
+    setFormErrors({});
     const hasAnyTranslation = it.translations && Object.values(it.translations).some(Boolean);
     setShowTranslations(Boolean(hasAnyTranslation));
     setFormData({
@@ -158,36 +267,46 @@ export default function Items() {
       unit: it.unit || 'pcs',
       purchasePrice: it.purchasePrice || 0,
       mrp: it.mrp || 0,
-      sellingPrice: it.sellingPrice || '',
+      sellingPrice: it.sellingPrice ?? '',
       allowRateChange: Boolean(it.allowRateChange),
       hsn: it.hsn || '',
       gstPercent: it.gstPercent || 0,
       openingStock: it.currentStock || 0,
-      lowStockLevel: it.lowStockLevel || 5,
+      lowStockLevel: it.lowStockLevel ?? 5,
       isQuickItem: Boolean(it.isQuickItem)
     });
     setModalOpen(true);
   };
 
+  const handleCloseModal = async () => {
+    if (isDirty && !savingItem) {
+      const ok = await confirm({
+        title: 'Discard unsaved changes?',
+        message: 'You have unsaved changes to this product.',
+        confirmText: 'Discard',
+        cancelText: 'Keep editing',
+        type: 'warning'
+      });
+      if (!ok) return;
+    }
+    setModalOpen(false);
+  };
+
   const handleSaveItem = async (e) => {
     e.preventDefault();
-    if (!formData.name?.trim()) {
-      toast.warning('Product Name is required');
-      return;
+    const errs = {};
+    if (!formData.name?.trim()) errs.name = 'Product name is required';
+    if (!formData.category?.trim() || formData.category === 'All') errs.category = 'Category is required';
+    if (!formData.unit?.trim()) errs.unit = 'Unit is required';
+    if (formData.sellingPrice === undefined || formData.sellingPrice === '' || Number(formData.sellingPrice) < 0) {
+      errs.sellingPrice = 'Valid selling price is required';
     }
-    if (!formData.category?.trim() || formData.category === 'All') {
-      toast.warning('Category is required! A product cannot be created without a category.');
-      return;
-    }
-    if (!formData.unit?.trim()) {
-      toast.warning('Unit is required');
-      return;
-    }
-    if (formData.sellingPrice === undefined || formData.sellingPrice === '') {
-      toast.warning('Selling Price is required');
+    if (Object.keys(errs).length > 0) {
+      setFormErrors(errs);
       return;
     }
 
+    setSavingItem(true);
     try {
       let cleanName = formData.name.trim();
       if (currentLang !== 'en' && /[a-zA-Z]/.test(cleanName)) {
@@ -206,24 +325,28 @@ export default function Items() {
       };
       if (editingItem) {
         await axios.put(`/api/items/${editingItem._id}`, payload);
-        toast.success(`Product "${payload.name}" updated successfully`);
+        toast.success(`Product "${payload.name}" updated`);
       } else {
         await axios.post('/api/items', payload);
-        toast.success(`Product "${payload.name}" created successfully`);
+        toast.success(`Product "${payload.name}" created`);
       }
+      setIsDirty(false);
       setModalOpen(false);
-      fetchItems();
+      await fetchItems(); // preserves search, selectedCat, stockFilter, sortBy, sortDir, page
     } catch (err) {
       toast.error(err.response?.data?.message || 'Error saving product');
+    } finally {
+      setSavingItem(false);
     }
   };
 
   const handleDeleteItem = async (it) => {
+    setOpenMenuId(null);
     const ok = await confirm({
-      title: 'Delete Product',
-      message: `Are you sure you want to delete "${it.name}"?`,
-      description: 'This will permanently delete it from inventory and catalog.',
-      confirmText: 'Delete Product',
+      title: `Delete "${it.name}"?`,
+      message: `Are you sure you want to permanently delete "${it.name}"?`,
+      description: 'This will remove the product from inventory and catalog.',
+      confirmText: `Delete "${it.name}"`,
       cancelText: 'Cancel',
       type: 'danger'
     });
@@ -231,14 +354,15 @@ export default function Items() {
 
     try {
       await axios.delete(`/api/items/${it._id}`);
-      fetchItems();
-      toast.success(`"${it.name}" deleted successfully`);
+      toast.success(`"${it.name}" deleted`);
+      await fetchItems();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete product');
     }
   };
 
   const handleResetStock = async (it) => {
+    setOpenMenuId(null);
     const ok = await confirm({
       title: 'Reset Stock to 0',
       message: `Reset stock for "${it.name}" to 0?`,
@@ -251,8 +375,8 @@ export default function Items() {
 
     try {
       await axios.delete(`/api/items/${it._id}/stock`);
-      fetchItems();
       toast.success(`Stock for "${it.name}" reset to 0`);
+      await fetchItems();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to reset stock');
     }
@@ -261,7 +385,7 @@ export default function Items() {
   const handleStockAdjust = async (e) => {
     e.preventDefault();
     if (!adjustQty || parseFloat(adjustQty) <= 0) return;
-
+    setSavingAdjust(true);
     try {
       await axios.post('/api/items/stock-adjust', {
         itemId: adjustItem._id,
@@ -273,572 +397,816 @@ export default function Items() {
       setAdjustItem(null);
       setAdjustQty('');
       setAdjustNote('');
-      fetchItems();
-      toast.success('Stock adjusted successfully');
+      toast.success('Stock adjusted');
+      await fetchItems();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Error adjusting stock');
+    } finally {
+      setSavingAdjust(false);
     }
   };
 
-  return (
-    <div className="space-y-3">
-      {/* Top Bar */}
-      <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <Package className="w-5 h-5 text-brand-600" />
-            Products &amp; Stock Master
-          </h2>
-          <p className="text-xs text-slate-500 font-medium">Manage product catalogue, selling prices, categories, and stock</p>
-        </div>
+  const sellingBelowCost =
+    formData.sellingPrice !== '' &&
+    Number(formData.purchasePrice) > 0 &&
+    Number(formData.sellingPrice) < Number(formData.purchasePrice);
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-2 w-full sm:w-auto">
-          <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto">
+  const hasActiveFilters = search.trim() !== '' || selectedCat !== 'All' || stockFilter !== 'all';
+
+  const SortIcon = ({ col }) => {
+    if (sortBy !== col) return <ArrowUpDown className="w-3 h-3 opacity-50" />;
+    return sortDir === 'asc' ? <ArrowUp className="w-3 h-3 text-[#2454D6] dark:text-[#60A5FA]" /> : <ArrowDown className="w-3 h-3 text-[#2454D6] dark:text-[#60A5FA]" />;
+  };
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: 'easeOut' }}
+        className="dash-shell w-full max-w-[1600px] mx-auto p-4 sm:p-[20px] pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-[20px] flex flex-col gap-4 [@media(min-width:1280px)_and_(min-height:700px)]:h-full [@media(min-width:1280px)_and_(min-height:700px)]:min-h-0 [@media(min-width:1280px)_and_(min-height:700px)]:overflow-hidden"
+      >
+        {/* Title Row (No Card) */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-[22px] font-bold dash-text-primary tracking-tight">
+              Products and stock
+            </h1>
+            <span className="px-2 py-0.5 rounded-[6px] text-[12px] font-semibold bg-white dark:bg-[#131C31] border border-[#E2E6ED] dark:border-[#25324D] dash-text-secondary tabular-nums">
+              {loading ? '—' : filteredItems.length}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/stock"
-              className="flex items-center justify-center gap-1 px-2.5 py-2 bg-brand-50 hover:bg-brand-100 text-brand-900 border border-brand-300 font-extrabold rounded-xl text-xs transition  active:scale-98 text-center"
+              className="dash-btn-flat inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] bg-white dark:bg-[#131C31] dash-text-primary hover:bg-[#F8FAFC] dark:hover:bg-[#1B2742] text-[13px] font-medium transition active:scale-[0.98]"
             >
-              <Barcode className="w-3.5 h-3.5 text-brand-600 shrink-0" />
-              <span className="truncate">Stock Inward</span>
+              <Barcode className="w-4 h-4 dash-text-secondary" />
+              <span>Stock inward</span>
             </Link>
 
             <button
               type="button"
               onClick={() => setCheatSheetModalOpen(true)}
-              className="flex items-center justify-center gap-1 px-2.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-extrabold rounded-xl text-xs transition  active:scale-98 text-center"
-              title="Generate & print laminated barcode cheat sheet for loose items"
+              className="dash-btn-flat inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] bg-white dark:bg-[#131C31] dash-text-primary hover:bg-[#F8FAFC] dark:hover:bg-[#1B2742] text-[13px] font-medium transition active:scale-[0.98]"
             >
-              <Printer className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-              <span className="truncate">Cheat Sheet</span>
+              <Printer className="w-4 h-4 dash-text-secondary" />
+              <span>Cheat sheet</span>
             </button>
 
             <Link
               to="/categories"
-              className="flex items-center justify-center gap-1 px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold rounded-xl text-xs transition active:scale-98 text-center"
+              className="dash-btn-flat inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] bg-white dark:bg-[#131C31] dash-text-primary hover:bg-[#F8FAFC] dark:hover:bg-[#1B2742] text-[13px] font-medium transition active:scale-[0.98]"
             >
-              <Layers className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-              <span className="truncate">Categories</span>
+              <Layers className="w-4 h-4 dash-text-secondary" />
+              <span>Categories</span>
             </Link>
-          </div>
-          
-          <button
-            onClick={handleOpenAdd}
-            className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs transition shadow-xs active:scale-98"
-          >
-            <Plus className="w-4 h-4 shrink-0" />
-            <span>Add New Product</span>
-          </button>
-        </div>
-      </div>
 
-      {/* Filters Bar & Language Selector */}
-      <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
-        <div className="flex-1 flex flex-col sm:flex-row gap-2">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search products by English or Regional name, barcode..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && fetchItems()}
-              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
-            />
+            <button
+              type="button"
+              onClick={handleOpenAdd}
+              className="dash-btn-flat hidden md:inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[13px] font-semibold transition active:scale-[0.98]"
+            >
+              <Plus className="w-4 h-4 stroke-[2.25]" />
+              <span>Add new product</span>
+            </button>
           </div>
-
-          <select
-            value={selectedCat}
-            onChange={(e) => setSelectedCat(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-hidden focus:border-brand-500"
-          >
-            <option value="All">All Categories</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
         </div>
 
-        {/* Total count badge */}
-        <div className="flex items-center justify-between sm:justify-start gap-2 px-3 py-1.5 bg-slate-100 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 shrink-0">
-          <span>Total Products:</span>
-          <span className="font-black text-slate-900 bg-white px-2 py-0.5 rounded-lg border border-slate-200 ">
-            {items.length}
-          </span>
-        </div>
-      </div>
-
-      {/* Mobile Products Cards List (md:hidden) - Zero cutoffs, touch-friendly */}
-      <div className="md:hidden space-y-2.5">
-        {loading ? (
-          <div className="p-8 text-center text-slate-400 font-bold bg-white rounded-2xl border border-slate-200">
-            Loading products list...
+        {/* Error Banner */}
+        {fetchError && (
+          <div className="dash-card rounded-[8px] border border-[#FECACA] dark:border-red-900/60 bg-[#FEF2F2] dark:bg-red-950/30 px-4 py-2.5 flex items-center justify-between gap-3 text-[13px] shrink-0">
+            <div className="flex items-center gap-2 text-[#C42B2B] dark:text-[#F87171] font-medium">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{fetchError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchItems}
+              className="dash-btn-flat px-3 py-1 rounded-[6px] border border-[#FCA5A5] dark:border-red-800 text-[12px] font-semibold text-[#C42B2B] dark:text-[#F87171] hover:bg-white/60 transition"
+            >
+              Retry
+            </button>
           </div>
-        ) : items.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
-            <Package className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-            <p className="font-bold">No products found</p>
-          </div>
-        ) : (
-          items.map((it) => (
-            <div key={it._id} className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs space-y-2.5">
-              {/* Row 1: Name, Code & Selling Price */}
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex-1 min-w-0">
-                  <div className="font-black text-slate-900 text-sm flex items-center gap-1.5 flex-wrap">
-                    <span>{getItemDisplayName(it)}</span>
-                    {currentLang !== 'en' && it.translations?.[currentLang] && it.name?.trim().toLowerCase() !== getItemDisplayName(it)?.trim().toLowerCase() && (
-                      <span className="text-xs font-normal text-slate-400">({it.name})</span>
-                    )}
-                    {it.isQuickItem && (
-                      <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400 shrink-0" />
-                    )}
-                  </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">
-                    {it.code ? `Code: #${it.code} ` : ''}
-                    {it.barcodes?.length > 1
-                      ? `• ${it.barcodes.length} Barcodes linked`
-                      : it.barcode
-                      ? `• Barcode: ${it.barcode}`
-                      : '• No barcode linked yet'}
-                  </div>
-                </div>
+        )}
 
-                <div className="text-right shrink-0">
-                  <div className="text-base font-black text-brand-700">
-                    ₹{it.sellingPrice.toFixed(2)}
-                  </div>
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">
-                    per {it.unit}
-                  </div>
-                </div>
-              </div>
-
-              {/* Row 2: Badges (Category, Stock, Cost) */}
-              <div className="flex items-center gap-1.5 flex-wrap text-xs pt-1 border-t border-slate-100">
-                <span className="px-2 py-0.5 bg-slate-100 text-slate-700 font-bold rounded-lg border border-slate-200 text-[11px]">
-                  {it.category}
-                </span>
-                <span className={`px-2 py-0.5 rounded-lg font-black text-[11px] ${
-                  it.currentStock <= it.lowStockLevel
-                    ? 'bg-red-50 text-red-700 border border-red-200'
-                    : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                }`}>
-                  Stock: {it.currentStock} {it.unit}
-                </span>
-                {it.gstPercent > 0 && (
-                  <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 font-black rounded-lg border border-blue-200 text-[10px]">
-                    {it.gstPercent}% GST
-                  </span>
-                )}
-                <span className="text-[11px] text-slate-500 font-semibold ml-auto">
-                  Cost: ₹{it.purchasePrice.toFixed(2)}
-                </span>
-              </div>
-
-              {/* Row 3: Action Buttons */}
-              <div className="flex items-center gap-1.5 pt-1 border-t border-slate-100">
+        {/* Unified Toolbar + Table / Mobile Cards Container */}
+        <div className="dash-card rounded-[8px] border border-[#E2E6ED] dark:border-[#25324D] flex flex-col flex-1 min-h-0 overflow-hidden">
+          {/* Compact Joined Toolbar */}
+          <div className="p-3 border-b border-[#E2E6ED] dark:border-[#25324D] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 dash-text-secondary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder="Search by product name, regional name, code, or scan barcode..."
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setSearch('');
+                    setPage(1);
+                  }
+                }}
+                className="w-full h-[36px] pl-9 pr-8 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] dash-text-primary placeholder:text-[#5B6474] dark:placeholder:text-[#94A3B8] focus:outline-none focus:border-[#2454D6]"
+              />
+              {search && (
                 <button
-                  onClick={() => setAdjustItem(it)}
-                  className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs transition text-center"
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setPage(1);
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="dash-btn-flat absolute right-2 top-1/2 -translate-y-1/2 p-1 dash-text-secondary hover:dash-text-primary"
                 >
-                  Adjust Stock
+                  <X className="w-3.5 h-3.5" />
                 </button>
-                {it.currentStock > 0 && (
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <select
+                value={selectedCat}
+                onChange={(e) => {
+                  setSelectedCat(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Filter by category"
+                className="h-[36px] px-2.5 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] font-medium dash-text-primary focus:outline-none focus:border-[#2454D6]"
+              >
+                <option value="All">All categories</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+
+              <select
+                value={stockFilter}
+                onChange={(e) => {
+                  setStockFilter(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Filter by stock status"
+                className="h-[36px] px-2.5 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] font-medium dash-text-primary focus:outline-none focus:border-[#2454D6]"
+              >
+                <option value="all">All stock</option>
+                {hasStockLimits && <option value="low">Low stock</option>}
+                <option value="out">Out of stock</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Mobile Cards (< 768px) */}
+          <div className="md:hidden flex-1 overflow-y-auto p-3 space-y-2.5">
+            {loading ? (
+              Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-24 rounded-[8px] bg-[#F3F5F8] dark:bg-[#1A2540] animate-pulse" />
+              ))
+            ) : paginatedItems.length === 0 ? (
+              <div className="py-12 text-center px-4">
+                <Package className="w-8 h-8 mx-auto mb-2 dash-text-secondary opacity-60" />
+                <p className="text-[14px] font-medium dash-text-primary">
+                  {items.length === 0 ? 'No products in catalog yet' : 'No products match your search'}
+                </p>
+                <p className="text-[12px] dash-text-secondary mt-1 mb-3">
+                  {items.length === 0 ? 'Add your first product to start billing.' : 'Try clearing your search or filters.'}
+                </p>
+                {items.length === 0 ? (
                   <button
-                    onClick={() => handleResetStock(it)}
-                    className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold rounded-xl text-xs border border-amber-200 transition"
-                    title="Reset stock to 0 and remove barcodes"
+                    type="button"
+                    onClick={handleOpenAdd}
+                    className="dash-btn-flat inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[6px] bg-[#F2A900] text-[#14213D] text-[13px] font-semibold"
                   >
-                    Zero Stock
+                    <Plus className="w-4 h-4" />
+                    <span>Add new product</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => { setSearch(''); setSelectedCat('All'); setStockFilter('all'); setPage(1); }}
+                    className="dash-btn-flat inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] text-[13px] font-medium dash-text-primary"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Clear filters</span>
                   </button>
                 )}
+              </div>
+            ) : (
+              paginatedItems.map((it) => {
+                const limit = Number(it.lowStockLevel) || 0;
+                const stock = Number(it.currentStock) || 0;
+                const isOut = stock <= 0;
+                const isLow = limit > 0 && stock > 0 && stock <= limit;
+                return (
+                  <div
+                    key={it._id}
+                    className="p-3 rounded-[8px] border border-[#E2E6ED] dark:border-[#25324D] bg-white dark:bg-[#131C31] space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-semibold dash-text-primary truncate">
+                          {getItemDisplayName(it)}
+                        </div>
+                        {currentLang !== 'en' && it.translations?.[currentLang] && it.name !== getItemDisplayName(it) && (
+                          <div className="text-[12px] dash-text-secondary truncate">{it.name}</div>
+                        )}
+                        <div className="text-[11px] dash-text-secondary font-mono truncate mt-0.5">
+                          {it.category}
+                          {it.barcode ? ` • ${it.barcode}` : it.code ? ` • #${it.code}` : ''}
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0 tabular-nums">
+                        <div className="text-[15px] font-bold dash-text-primary">
+                          {formatInr(it.sellingPrice)}
+                        </div>
+                        <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-[4px] text-[11px] font-semibold ${
+                          isOut
+                            ? 'bg-[#FEF2F2] text-[#C42B2B] dark:bg-red-950/40 dark:text-[#F87171]'
+                            : isLow
+                            ? 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/40 dark:text-[#FBBF24]'
+                            : 'bg-[#ECFDF5] text-[#0F7B4F] dark:bg-emerald-950/40 dark:text-[#34D399]'
+                        }`}>
+                          {stock} {it.unit}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E2E6ED] dark:border-[#25324D]">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(it)}
+                        className="dash-btn-flat flex-1 min-h-[38px] rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] text-[13px] font-medium dash-text-primary flex items-center justify-center gap-1.5"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAdjustItem(it)}
+                        className="dash-btn-flat flex-1 min-h-[38px] rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] text-[13px] font-medium dash-text-primary flex items-center justify-center gap-1.5"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                        <span>Adjust</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteItem(it)}
+                        aria-label={`Delete ${it.name}`}
+                        className="dash-btn-flat min-w-[38px] min-h-[38px] rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] text-[#C42B2B] dark:text-[#F87171] flex items-center justify-center"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop & Tablet Table (md+) */}
+          <div className="hidden md:block flex-1 min-h-0 overflow-y-auto">
+            <table className="w-full text-left border-collapse text-[13px]">
+              <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2540] border-b border-[#E2E6ED] dark:border-[#25324D] text-[12px] font-semibold dash-text-secondary">
+                <tr>
+                  <th className="py-2.5 px-4">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('name')}
+                      className="dash-btn-flat inline-flex items-center gap-1 hover:dash-text-primary"
+                    >
+                      <span>Product</span>
+                      <SortIcon col="name" />
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-3">Category</th>
+                  <th className="py-2.5 px-3 hidden lg:table-cell">Unit</th>
+                  <th className="py-2.5 px-3 text-right hidden lg:table-cell">Cost price</th>
+                  <th className="py-2.5 px-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('price')}
+                      className="dash-btn-flat inline-flex items-center gap-1 hover:dash-text-primary ml-auto"
+                    >
+                      <span>Selling price</span>
+                      <SortIcon col="price" />
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('stock')}
+                      className="dash-btn-flat inline-flex items-center gap-1 hover:dash-text-primary ml-auto"
+                    >
+                      <span>In stock</span>
+                      <SortIcon col="stock" />
+                    </button>
+                  </th>
+                  <th className="py-2.5 px-3 text-center hidden lg:table-cell">POS quick bar</th>
+                  <th className="py-2.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E6ED] dark:divide-[#25324D]">
+                {loading ? (
+                  Array.from({ length: 8 }).map((_, idx) => (
+                    <tr key={idx}>
+                      <td colSpan={8} className="py-3 px-4">
+                        <div className="h-5 rounded bg-[#F3F5F8] dark:bg-[#1A2540] animate-pulse" />
+                      </td>
+                    </tr>
+                  ))
+                ) : paginatedItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-16 text-center px-4">
+                      <Package className="w-8 h-8 mx-auto mb-2 dash-text-secondary opacity-60" />
+                      <p className="text-[14px] font-medium dash-text-primary">
+                        {items.length === 0 ? 'No products in catalog yet' : 'No products match your search or filters'}
+                      </p>
+                      <p className="text-[12px] dash-text-secondary mt-1 mb-3">
+                        {items.length === 0
+                          ? 'Create your first product to start billing.'
+                          : 'Try adjusting your search query, category, or stock filter.'}
+                      </p>
+                      {items.length === 0 ? (
+                        <button
+                          type="button"
+                          onClick={handleOpenAdd}
+                          className="dash-btn-flat inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[13px] font-semibold"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Add new product</span>
+                        </button>
+                      ) : hasActiveFilters ? (
+                        <button
+                          type="button"
+                          onClick={() => { setSearch(''); setSelectedCat('All'); setStockFilter('all'); setPage(1); }}
+                          className="dash-btn-flat inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] dash-text-primary hover:bg-[#F8FAFC] dark:hover:bg-[#1B2742] text-[13px] font-medium"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Clear filters</span>
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedItems.map((it) => {
+                    const limit = Number(it.lowStockLevel) || 0;
+                    const stock = Number(it.currentStock) || 0;
+                    const isOut = stock <= 0;
+                    const isLow = limit > 0 && stock > 0 && stock <= limit;
+                    const isExpanded = expandedRowId === it._id;
+
+                    return (
+                      <React.Fragment key={it._id}>
+                        <tr className="hover:bg-[#F8FAFC] dark:hover:bg-[#1B2742] transition-colors">
+                          <td className="py-2.5 px-4">
+                            <div className="flex items-start gap-2">
+                              {/* Tablet Expandable Row Toggle */}
+                              <button
+                                type="button"
+                                onClick={() => setExpandedRowId(isExpanded ? null : it._id)}
+                                aria-label="Toggle product details"
+                                className="lg:hidden mt-0.5 p-0.5 rounded dash-text-secondary hover:dash-text-primary"
+                              >
+                                {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                              </button>
+                              <div className="min-w-0">
+                                <div className="font-semibold dash-text-primary">
+                                  {getItemDisplayName(it)}
+                                </div>
+                                {currentLang !== 'en' && it.translations?.[currentLang] && it.name?.trim().toLowerCase() !== getItemDisplayName(it)?.trim().toLowerCase() && (
+                                  <div className="text-[12px] dash-text-secondary">{it.name}</div>
+                                )}
+                                <div className="text-[11px] dash-text-secondary font-mono mt-0.5">
+                                  {it.code ? `#${it.code}` : 'No code'}
+                                  {it.barcodes?.length > 1
+                                    ? ` • ${it.barcodes.length} barcodes`
+                                    : it.barcode
+                                    ? ` • ${it.barcode}`
+                                    : ''}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-2.5 px-3 dash-text-secondary font-medium">{it.category}</td>
+                          <td className="py-2.5 px-3 dash-text-secondary uppercase text-[11px] font-semibold hidden lg:table-cell">
+                            {it.unit}
+                          </td>
+                          <td className="py-2.5 px-3 text-right tabular-nums dash-text-secondary hidden lg:table-cell">
+                            {formatInr(it.purchasePrice)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right tabular-nums">
+                            <div className="font-semibold dash-text-primary">{formatInr(it.sellingPrice)}</div>
+                            {it.gstPercent > 0 && (
+                              <div className="text-[10px] text-[#2454D6] dark:text-[#60A5FA] font-medium">
+                                {it.gstPercent}% GST{it.hsn ? ` • ${it.hsn}` : ''}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right tabular-nums">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-semibold ${
+                              isOut
+                                ? 'bg-[#FEF2F2] text-[#C42B2B] dark:bg-red-950/40 dark:text-[#F87171]'
+                                : isLow
+                                ? 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/40 dark:text-[#FBBF24]'
+                                : 'bg-[#ECFDF5] text-[#0F7B4F] dark:bg-emerald-950/40 dark:text-[#34D399]'
+                            }`}>
+                              {stock} {it.unit}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-center hidden lg:table-cell">
+                            {it.isQuickItem ? (
+                              <Star className="w-4 h-4 text-[#F2A900] fill-[#F2A900] mx-auto" title="Shown on POS quick bar" />
+                            ) : (
+                              <span className="dash-text-secondary">—</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <div className="inline-flex items-center gap-1 relative">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEdit(it)}
+                                className="dash-btn-flat inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] bg-white dark:bg-[#131C31] dash-text-primary hover:bg-[#F8FAFC] dark:hover:bg-[#1B2742] text-[12px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2454D6]"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setOpenMenuId(openMenuId === it._id ? null : it._id)}
+                                aria-label={`More actions for ${it.name}`}
+                                className="dash-btn-flat inline-flex items-center justify-center w-[30px] h-[30px] rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] bg-white dark:bg-[#131C31] dash-text-secondary hover:dash-text-primary hover:bg-[#F8FAFC] dark:hover:bg-[#1B2742] transition"
+                              >
+                                <MoreVertical className="w-3.5 h-3.5" />
+                              </button>
+
+                              {openMenuId === it._id && (
+                                <>
+                                  <div className="fixed inset-0 z-30" onClick={() => setOpenMenuId(null)} />
+                                  <div className="dash-dropdown absolute right-0 top-9 w-44 rounded-[8px] border border-[#E2E6ED] dark:border-[#25324D] bg-white dark:bg-[#131C31] p-1 z-40 text-left text-[12px]">
+                                    <button
+                                      type="button"
+                                      onClick={() => { setOpenMenuId(null); setAdjustItem(it); }}
+                                      className="w-full px-2.5 py-1.5 rounded-[6px] dash-text-primary hover:bg-[#F3F5F8] dark:hover:bg-[#1B2742] flex items-center gap-2"
+                                    >
+                                      <SlidersHorizontal className="w-3.5 h-3.5 dash-text-secondary" />
+                                      <span>Adjust stock</span>
+                                    </button>
+                                    {it.currentStock > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleResetStock(it)}
+                                        className="w-full px-2.5 py-1.5 rounded-[6px] dash-text-primary hover:bg-[#F3F5F8] dark:hover:bg-[#1B2742] flex items-center gap-2"
+                                      >
+                                        <RotateCcw className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
+                                        <span>Zero stock</span>
+                                      </button>
+                                    )}
+                                    <div className="my-1 border-t border-[#E2E6ED] dark:border-[#25324D]" />
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteItem(it)}
+                                      className="w-full px-2.5 py-1.5 rounded-[6px] text-[#C42B2B] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-red-950/30 flex items-center gap-2 font-medium"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Delete</span>
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+
+                        {/* Tablet Expanded Secondary Row */}
+                        {isExpanded && (
+                          <tr className="lg:hidden bg-[#F8FAFC] dark:bg-[#1A2540]">
+                            <td colSpan={8} className="px-4 py-2.5 text-[12px]">
+                              <div className="flex flex-wrap items-center gap-4 dash-text-secondary">
+                                <span>Unit: <strong className="dash-text-primary uppercase">{it.unit}</strong></span>
+                                <span>Cost price: <strong className="dash-text-primary tabular-nums">{formatInr(it.purchasePrice)}</strong></span>
+                                <span>POS quick bar: <strong className="dash-text-primary">{it.isQuickItem ? 'Yes' : 'No'}</strong></span>
+                                {it.gstPercent > 0 && (
+                                  <span>GST: <strong className="dash-text-primary">{it.gstPercent}%</strong></span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination Footer */}
+          {!loading && filteredItems.length > PAGE_SIZE && (
+            <div className="px-4 py-2.5 border-t border-[#E2E6ED] dark:border-[#25324D] flex items-center justify-between text-[12px] dash-text-secondary shrink-0">
+              <span className="tabular-nums">
+                Showing {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filteredItems.length)} of {filteredItems.length}
+              </span>
+              <div className="flex items-center gap-1.5">
                 <button
-                  onClick={() => handleOpenEdit(it)}
-                  className="p-1.5 text-slate-600 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition"
-                  title="Edit product"
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  className="dash-btn-flat inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] dash-text-primary disabled:opacity-40"
                 >
-                  <Edit3 className="w-4 h-4" />
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Prev</span>
                 </button>
+                <span className="px-2 tabular-nums font-medium dash-text-primary">
+                  {safePage} / {totalPages}
+                </span>
                 <button
-                  onClick={() => handleDeleteItem(it)}
-                  className="p-1.5 text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl transition"
-                  title="Delete product permanently"
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  className="dash-btn-flat inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] dash-text-primary disabled:opacity-40"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <span>Next</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
-          ))
-        )}
-      </div>
-
-      {/* Desktop Products Table (hidden md:block) */}
-      <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left min-w-[700px]">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold uppercase text-[10px] tracking-wider">
-              <tr>
-                <th className="px-4 py-3">Product Details</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3">Unit</th>
-                <th className="px-4 py-3 text-right">Cost Price</th>
-                <th className="px-4 py-3 text-right">Selling Price</th>
-                <th className="px-4 py-3 text-center">In Stock</th>
-                <th className="px-4 py-3 text-center">Quick</th>
-                <th className="px-4 py-3 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-medium">
-              {loading ? (
-                <tr>
-                  <td colSpan="8" className="text-center py-10 text-slate-400 font-bold">
-                    Loading products list...
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan="8" className="text-center py-12 text-slate-400">
-                    <Package className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                    <p className="font-bold">No products found</p>
-                  </td>
-                </tr>
-              ) : (
-                items.map((it) => (
-                  <tr key={it._id} className="hover:bg-slate-50/70 transition">
-                    <td className="px-4 py-3">
-                      <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                        <span>{getItemDisplayName(it)}</span>
-                        {currentLang !== 'en' && it.translations?.[currentLang] && it.name?.trim().toLowerCase() !== getItemDisplayName(it)?.trim().toLowerCase() && (
-                          <span className="text-[11px] font-normal text-slate-400">({it.name})</span>
-                        )}
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        {it.code ? `Code: #${it.code} ` : ''}
-                        {it.barcodes?.length > 1
-                          ? `• ${it.barcodes.length} Barcodes linked`
-                          : it.barcode
-                          ? `• Barcode: ${it.barcode}`
-                          : '• No barcode linked yet'}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 font-semibold">{it.category}</td>
-                    <td className="px-4 py-3 text-slate-600 uppercase font-bold text-[10px]">{it.unit}</td>
-                    <td className="px-4 py-3 text-right text-slate-500 font-bold">₹{it.purchasePrice.toFixed(2)}</td>
-                    <td className="px-4 py-3 text-right font-black text-brand-700 text-sm">
-                      <div>₹{it.sellingPrice.toFixed(2)}</div>
-                      {it.gstPercent > 0 && (
-                        <div className="mt-0.5">
-                          <span className="inline-block text-[9px] font-black px-1.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded">
-                            {it.gstPercent}% GST{it.hsn ? ` • ${it.hsn}` : ''}
-                          </span>
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`px-2 py-0.5 rounded-full font-black text-[10px] ${
-                        it.currentStock <= it.lowStockLevel
-                          ? 'bg-red-100 text-red-700'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}>
-                        {it.currentStock} {it.unit}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      {it.isQuickItem && <Star className="w-4 h-4 text-amber-500 fill-amber-400 mx-auto" />}
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          onClick={() => setAdjustItem(it)}
-                          className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-[10px] transition"
-                          title="Adjust stock quantity"
-                        >
-                          Adjust
-                        </button>
-                        {it.currentStock > 0 && (
-                          <button
-                            onClick={() => handleResetStock(it)}
-                            className="px-1.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold rounded-lg text-[10px] border border-amber-200 transition"
-                            title="Reset stock to 0 and remove barcodes"
-                          >
-                            Zero Stock
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handleOpenEdit(it)}
-                          className="p-1 text-slate-400 hover:text-slate-800 rounded-lg transition"
-                          title="Edit product"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteItem(it)}
-                          className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                          title="Delete product permanently"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          )}
         </div>
+      </motion.div>
+
+      {/* Mobile Fixed Bottom Add New Product Bar (< 768px) */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#131C31]/95 backdrop-blur-sm border-t border-[#E2E6ED] dark:border-[#25324D] px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          onClick={handleOpenAdd}
+          className="dash-btn-flat w-full min-h-[44px] rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[14px] font-semibold flex items-center justify-center gap-2 transition active:scale-[0.98]"
+        >
+          <Plus className="w-4 h-4 stroke-[2.25]" />
+          <span>Add new product</span>
+        </button>
       </div>
 
       {/* Add / Edit Item Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <form onSubmit={handleSaveItem} className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-200 my-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-              <h3 className="font-extrabold text-slate-900 text-base">
-                {editingItem ? 'Edit Product Master' : 'Add New Product'}
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleSaveItem}
+            noValidate
+            className="dash-dropdown bg-white dark:bg-[#131C31] rounded-[8px] max-w-lg w-full p-5 border border-[#E2E6ED] dark:border-[#25324D] my-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2E6ED] dark:border-[#25324D] mb-4">
+              <h3 className="font-semibold dash-text-primary text-[16px]">
+                {editingItem ? 'Edit product' : 'Add new product'}
               </h3>
-              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1">
+              <button type="button" onClick={handleCloseModal} className="dash-text-secondary hover:dash-text-primary p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Product Name *</label>
-                <TransliterateInput
-                  required
-                  placeholder="Enter product name (பொருள் பெயர்)..."
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">
-                    Product Code (Short Code)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 101, ITM1 (Auto if blank)"
-                    value={formData.code}
-                    onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
-                  />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">
-                    Leave blank to auto-generate
-                  </span>
+            <div className="space-y-4 max-h-[68vh] overflow-y-auto pr-1">
+              {/* Group 1: Basic Details */}
+              <div className="space-y-3">
+                <div className="text-[11px] font-semibold uppercase tracking-wider dash-text-secondary">
+                  Basic details
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Primary Barcode</label>
-                  <input
-                    type="text"
-                    placeholder="Optional (e.g. 890123...)"
-                    value={formData.barcode}
-                    onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
-                  />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">
-                    Can also link in Stock Inward
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Category *</label>
-                  <select
+                  <label className="text-[12px] font-medium dash-text-primary block mb-1">Product name *</label>
+                  <TransliterateInput
                     required
-                    value={formData.category}
-                    onChange={async (e) => {
-                      if (e.target.value === '__add_category__') {
-                        const newCat = await prompt({
-                          title: 'Create Category',
-                          message: 'Enter new category name:',
-                          placeholder: 'Enter category name...',
-                          confirmText: 'Add Category'
-                        });
-                        if (newCat && newCat.trim()) {
-                          let cleanCat = newCat.trim();
-                          if (currentLang !== 'en' && /[a-zA-Z]/.test(cleanCat)) {
-                            const converted = await transliterateWord(cleanCat, currentLang);
-                            if (converted) cleanCat = converted;
-                          }
-                          try {
-                            const autoTrans = currentLang !== 'en' ? { [currentLang]: cleanCat } : {};
-                            await axios.post('/api/categories', { 
-                              name: cleanCat, 
-                              language: currentLang,
-                              translations: autoTrans 
-                            });
-                            setCategories((prev) => Array.from(new Set([...prev, cleanCat])));
-                            setFormData({ ...formData, category: cleanCat });
-                            toast.success(`Category "${cleanCat}" created`);
-                          } catch (err) {
-                            toast.error(err.response?.data?.message || 'Error creating category');
-                          }
-                        }
-                      } else {
-                        setFormData({ ...formData, category: e.target.value });
-                      }
-                    }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
-                  >
-                    <option value="">-- Select Category * --</option>
-                    {categories.filter(c => c && c !== 'All').map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                    <option value="__add_category__">+ Create New Category...</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Unit *</label>
-                  <select
-                    value={formData.unit}
-                    onChange={(e) => {
-                      if (e.target.value === '__add_new__') {
-                        const newU = prompt('Enter new custom unit name (e.g. meter, tin, bundle, sack):');
-                        if (newU && newU.trim()) {
-                          const cleanU = newU.trim().toLowerCase();
-                          axios.post('/api/items/units', { name: cleanU })
-                            .then(res => {
-                              setUnits(res.data?.units || [...units, { name: cleanU }]);
-                              setFormData({ ...formData, unit: cleanU });
-                            })
-                            .catch(() => {
-                              setUnits(prev => [...prev, { name: cleanU }]);
-                              setFormData({ ...formData, unit: cleanU });
-                            });
-                        }
-                      } else {
-                        setFormData({ ...formData, unit: e.target.value });
-                      }
-                    }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden"
-                  >
-                    {units.map((u) => {
-                      const uName = typeof u === 'string' ? u : u.name;
-                      return (
-                        <option key={uName} value={uName}>{uName}</option>
-                      );
-                    })}
-                    <option value="__add_new__">+ Add New Custom Unit...</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Selling Price (₹) *</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="40.00"
-                    value={formData.sellingPrice}
-                    onChange={(e) => setFormData({ ...formData, sellingPrice: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-black text-brand-700 focus:outline-hidden focus:border-brand-500"
+                    placeholder="Enter product name..."
+                    value={formData.name}
+                    onChange={(e) => updateFormField({ name: e.target.value })}
+                    className={`w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border rounded-[6px] text-[13px] dash-text-primary focus:outline-none focus:border-[#2454D6] ${
+                      formErrors.name ? 'border-[#C42B2B]' : 'border-[#E2E6ED] dark:border-[#25324D]'
+                    }`}
                   />
+                  {formErrors.name && (
+                    <p className="text-[11px] text-[#C42B2B] dark:text-[#F87171] mt-1">{formErrors.name}</p>
+                  )}
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Purchase Cost (₹)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="30.00"
-                    value={formData.purchasePrice}
-                    onChange={(e) => setFormData({ ...formData, purchasePrice: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden"
-                  />
-                </div>
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Category *</label>
+                    <select
+                      value={formData.category}
+                      onChange={(e) => updateFormField({ category: e.target.value })}
+                      className={`w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border rounded-[6px] text-[13px] dash-text-primary focus:outline-none focus:border-[#2454D6] ${
+                        formErrors.category ? 'border-[#C42B2B]' : 'border-[#E2E6ED] dark:border-[#25324D]'
+                      }`}
+                    >
+                      <option value="">-- Select category --</option>
+                      {categories.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                    {formErrors.category && (
+                      <p className="text-[11px] text-[#C42B2B] dark:text-[#F87171] mt-1">{formErrors.category}</p>
+                    )}
+                  </div>
 
-              {/* GST Tax Rate & HSN Code */}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">GST Tax Rate (%)</label>
-                  <select
-                    value={formData.gstPercent}
-                    onChange={(e) => setFormData({ ...formData, gstPercent: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
+                  <div>
+                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Unit *</label>
+                    <select
+                      value={formData.unit}
+                      onChange={(e) => updateFormField({ unit: e.target.value })}
+                      className={`w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border rounded-[6px] text-[13px] dash-text-primary focus:outline-none focus:border-[#2454D6] ${
+                        formErrors.unit ? 'border-[#C42B2B]' : 'border-[#E2E6ED] dark:border-[#25324D]'
+                      }`}
+                    >
+                      {units.map((u) => {
+                        const uName = typeof u === 'string' ? u : u.name;
+                        return <option key={uName} value={uName}>{uName}</option>;
+                      })}
+                    </select>
+                    {formErrors.unit && (
+                      <p className="text-[11px] text-[#C42B2B] dark:text-[#F87171] mt-1">{formErrors.unit}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Short code</label>
+                    <input
+                      type="text"
+                      placeholder="Auto-generated if empty"
+                      value={formData.code}
+                      onChange={(e) => updateFormField({ code: e.target.value })}
+                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] font-mono dash-text-primary focus:outline-none focus:border-[#2454D6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Barcode</label>
+                    <input
+                      type="text"
+                      placeholder="Scan or enter barcode"
+                      value={formData.barcode}
+                      onChange={(e) => updateFormField({ barcode: e.target.value })}
+                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] font-mono dash-text-primary focus:outline-none focus:border-[#2454D6]"
+                    />
+                  </div>
+                </div>
+
+                {/* Regional Translations Collapsible */}
+                <div className="border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowTranslations(!showTranslations)}
+                    className="w-full px-3 py-2 bg-[#F8FAFC] dark:bg-[#1A2540] flex items-center justify-between text-[12px] font-medium dash-text-primary"
                   >
-                    <option value={0}>0% (Tax Exempt / Nil)</option>
-                    <option value={5}>5% (Essential Goods)</option>
-                    <option value={12}>12% (Processed / Dairy)</option>
-                    <option value={18}>18% (Standard FMCG)</option>
-                    <option value={28}>28% (Luxury / Aerated)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">HSN / SAC Code</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 1006, 0902"
-                    value={formData.hsn || ''}
-                    onChange={(e) => setFormData({ ...formData, hsn: e.target.value.trim() })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
-                  />
+                    <span className="flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 dash-text-secondary" />
+                      <span>Regional language names</span>
+                    </span>
+                    <ChevronDown className={`w-4 h-4 transition-transform ${showTranslations ? 'rotate-180' : ''}`} />
+                  </button>
+                  {showTranslations && (
+                    <div className="p-3 space-y-2 border-t border-[#E2E6ED] dark:border-[#25324D]">
+                      {languageTabs.filter((l) => l.code !== 'en').map((lang) => (
+                        <div key={lang.code} className="flex items-center gap-2">
+                          <span className="w-20 text-[11px] font-medium dash-text-secondary shrink-0">{lang.native}</span>
+                          <TransliterateInput
+                            targetLang={lang.code}
+                            value={formData.translations?.[lang.code] || ''}
+                            onChange={(e) => updateFormField({
+                              translations: { ...(formData.translations || {}), [lang.code]: e.target.value }
+                            })}
+                            placeholder={`${lang.label} name`}
+                            className="w-full h-[32px] px-2.5 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[12px] dash-text-primary"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Alert Below (Low Stock Qty)</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={formData.lowStockLevel}
-                  onChange={(e) => setFormData({ ...formData, lowStockLevel: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden"
-                />
-              </div>
-
-              {/* Informational Barcode Banner */}
-              <div className="p-3 bg-brand-50/60 rounded-2xl border border-brand-200/80 text-slate-700 text-[11px] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Barcode className="w-4 h-4 text-brand-600 shrink-0" />
-                  <span>
-                    Barcodes are scanned &amp; linked in <strong>Stock Inward</strong> (1 stock added per unique barcode).
-                  </span>
+              {/* Group 2: Pricing & Tax */}
+              <div className="space-y-3 pt-3 border-t border-[#E2E6ED] dark:border-[#25324D]">
+                <div className="text-[11px] font-semibold uppercase tracking-wider dash-text-secondary">
+                  Pricing &amp; tax
                 </div>
-                {editingItem?.barcodes?.length > 0 && (
-                  <span className="text-[10px] font-black bg-brand-200 text-brand-950 px-2 py-0.5 rounded-full shrink-0">
-                    {editingItem.barcodes.length} linked
-                  </span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Cost price (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.purchasePrice}
+                      onChange={(e) => updateFormField({ purchasePrice: e.target.value })}
+                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] tabular-nums dash-text-primary focus:outline-none focus:border-[#2454D6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Selling price (₹) *</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.sellingPrice}
+                      onChange={(e) => updateFormField({ sellingPrice: e.target.value })}
+                      className={`w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border rounded-[6px] text-[13px] font-semibold tabular-nums dash-text-primary focus:outline-none focus:border-[#2454D6] ${
+                        formErrors.sellingPrice ? 'border-[#C42B2B]' : 'border-[#E2E6ED] dark:border-[#25324D]'
+                      }`}
+                    />
+                    {formErrors.sellingPrice && (
+                      <p className="text-[11px] text-[#C42B2B] dark:text-[#F87171] mt-1">{formErrors.sellingPrice}</p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="text-[12px] font-medium dash-text-primary block mb-1">GST %</label>
+                    <select
+                      value={formData.gstPercent}
+                      onChange={(e) => updateFormField({ gstPercent: Number(e.target.value) })}
+                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] dash-text-primary focus:outline-none focus:border-[#2454D6]"
+                    >
+                      {[0, 5, 12, 18, 28].map((g) => (
+                        <option key={g} value={g}>{g}%</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Non-blocking warning if selling price < cost price */}
+                {sellingBelowCost && (
+                  <div className="p-2.5 rounded-[6px] bg-[#FFFBEB] dark:bg-amber-950/40 border border-[#FDE68A] dark:border-amber-800 text-[#B45309] dark:text-[#FBBF24] text-[12px] flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>Selling price is lower than cost price. You can still save if intentional.</span>
+                  </div>
                 )}
               </div>
 
-              {/* Quick Item Checkbox */}
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="quickItem"
-                  checked={formData.isQuickItem}
-                  onChange={(e) => setFormData({ ...formData, isQuickItem: e.target.checked })}
-                  className="rounded text-brand-600 focus:ring-brand-500 w-4 h-4 cursor-pointer"
-                />
-                <label htmlFor="quickItem" className="text-xs font-extrabold text-slate-800 cursor-pointer">
-                  Show in Quick Items (One-tap POS bar)
+              {/* Group 3: Stock & POS */}
+              <div className="space-y-3 pt-3 border-t border-[#E2E6ED] dark:border-[#25324D]">
+                <div className="text-[11px] font-semibold uppercase tracking-wider dash-text-secondary">
+                  Stock &amp; POS
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[12px] font-medium dash-text-primary block mb-1">
+                      {editingItem ? 'Current stock' : 'Opening stock'}
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={formData.openingStock}
+                      onChange={(e) => updateFormField({ openingStock: e.target.value })}
+                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] tabular-nums dash-text-primary focus:outline-none focus:border-[#2454D6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Low stock alert limit</label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={formData.lowStockLevel}
+                      onChange={(e) => updateFormField({ lowStockLevel: e.target.value })}
+                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] tabular-nums dash-text-primary focus:outline-none focus:border-[#2454D6]"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 text-[13px] font-medium dash-text-primary cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={formData.isQuickItem}
+                    onChange={(e) => updateFormField({ isQuickItem: e.target.checked })}
+                    className="w-4 h-4 accent-[#2454D6] rounded"
+                  />
+                  <span>Show in POS quick bar</span>
                 </label>
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2">
+            <div className="mt-4 pt-3 border-t border-[#E2E6ED] dark:border-[#25324D] flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
-                className="py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
+                onClick={handleCloseModal}
+                className="dash-btn-flat h-[36px] px-4 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] dash-text-primary text-[13px] font-medium hover:bg-[#F8FAFC] dark:hover:bg-[#1B2742]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="py-2.5 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs"
+                disabled={savingItem}
+                className="dash-btn-flat h-[36px] px-4 rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[13px] font-semibold disabled:opacity-50"
               >
-                Save Product
+                {savingItem ? 'Saving...' : 'Save product'}
               </button>
             </div>
           </form>
@@ -847,77 +1215,82 @@ export default function Items() {
 
       {/* Stock Adjustment Modal */}
       {adjustItem && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <form onSubmit={handleStockAdjust} className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
-            <h3 className="font-extrabold text-slate-900 text-sm mb-1">Adjust Stock: {adjustItem.name}</h3>
-            <p className="text-xs text-slate-500 mb-3">Current Stock: <strong className="text-slate-800">{adjustItem.currentStock} {adjustItem.unit}</strong></p>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <form onSubmit={handleStockAdjust} className="dash-dropdown bg-white dark:bg-[#131C31] rounded-[8px] max-w-sm w-full p-5 border border-[#E2E6ED] dark:border-[#25324D] space-y-3">
+            <h3 className="font-semibold dash-text-primary text-[15px]">Adjust stock: {adjustItem.name}</h3>
+            <p className="text-[12px] dash-text-secondary">
+              Current stock: <strong className="dash-text-primary tabular-nums">{adjustItem.currentStock} {adjustItem.unit}</strong>
+            </p>
 
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAdjustType('Add')}
-                  className={`py-2 rounded-xl text-xs font-extrabold transition ${
-                    adjustType === 'Add' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  + Add Stock
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdjustType('Reduce')}
-                  className={`py-2 rounded-xl text-xs font-extrabold transition ${
-                    adjustType === 'Reduce' ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  − Reduce Stock
-                </button>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Quantity ({adjustItem.unit}) *</label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0.001"
-                  required
-                  placeholder="Quantity"
-                  value={adjustQty}
-                  onChange={(e) => setAdjustQty(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden"
-                  autoFocus
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Reason *</label>
-                <select
-                  value={adjustReason}
-                  onChange={(e) => setAdjustReason(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden"
-                >
-                  <option value="Damaged / Spoiled">Damaged / Spoiled</option>
-                  <option value="Expired">Expired</option>
-                  <option value="Counting correction">Counting correction</option>
-                  <option value="Own use">Own use</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setAdjustType('Add')}
+                className={`dash-btn-flat py-2 rounded-[6px] text-[12px] font-semibold transition ${
+                  adjustType === 'Add'
+                    ? 'bg-[#0F7B4F] text-white'
+                    : 'bg-[#F3F5F8] dark:bg-[#1A2540] dash-text-primary'
+                }`}
+              >
+                + Add stock
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdjustType('Reduce')}
+                className={`dash-btn-flat py-2 rounded-[6px] text-[12px] font-semibold transition ${
+                  adjustType === 'Reduce'
+                    ? 'bg-[#C42B2B] text-white'
+                    : 'bg-[#F3F5F8] dark:bg-[#1A2540] dash-text-primary'
+                }`}
+              >
+                − Reduce stock
+              </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-[12px] font-medium dash-text-primary block mb-1">Quantity ({adjustItem.unit}) *</label>
+              <input
+                type="number"
+                step="any"
+                min="0.001"
+                required
+                placeholder="Quantity"
+                value={adjustQty}
+                onChange={(e) => setAdjustQty(e.target.value)}
+                className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] tabular-nums dash-text-primary focus:outline-none focus:border-[#2454D6]"
+                autoFocus
+              />
+            </div>
+
+            <div>
+              <label className="text-[12px] font-medium dash-text-primary block mb-1">Reason *</label>
+              <select
+                value={adjustReason}
+                onChange={(e) => setAdjustReason(e.target.value)}
+                className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] dash-text-primary focus:outline-none focus:border-[#2454D6]"
+              >
+                <option value="Damaged / Spoiled">Damaged / Spoiled</option>
+                <option value="Expired">Expired</option>
+                <option value="Counting correction">Counting correction</option>
+                <option value="Own use">Own use</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setAdjustItem(null)}
-                className="py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
+                className="dash-btn-flat h-[36px] px-4 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] dash-text-primary text-[13px] font-medium"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="py-2.5 bg-brand-500 text-white font-black rounded-xl text-xs"
+                disabled={savingAdjust}
+                className="dash-btn-flat h-[36px] px-4 rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[13px] font-semibold disabled:opacity-50"
               >
-                Save Adjustment
+                {savingAdjust ? 'Saving...' : 'Save adjustment'}
               </button>
             </div>
           </form>
@@ -939,6 +1312,6 @@ export default function Items() {
         items={items}
         categories={categories}
       />
-    </div>
+    </MotionConfig>
   );
 }

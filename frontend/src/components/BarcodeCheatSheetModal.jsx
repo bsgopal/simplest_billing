@@ -111,8 +111,8 @@ export default function BarcodeCheatSheetModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white rounded-3xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] print:max-h-none print:m-0 print:p-0 print:border-none print:shadow-none print:w-full">
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 print:static print:p-0 print:bg-white">
+      <div className="bg-white rounded-3xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] print:max-h-none print:m-0 print:p-0 print:border-none print:shadow-none print:w-full print:bg-white print:text-black">
         
         {/* Modal Header (Hidden on print) */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0 print:hidden">

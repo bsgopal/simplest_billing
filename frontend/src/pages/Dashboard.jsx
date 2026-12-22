@@ -205,7 +205,7 @@ export default function Dashboard() {
           </div>
           <button
             type="button"
-            onClick={() => navigate('/retailers')}
+            onClick={() => navigate('/retailer-ledger')}
             className="btn-secondary !h-[30px] !text-[12px] shrink-0 self-start sm:self-auto"
           >
             <span>View Retailer Ledger</span>

@@ -149,6 +149,9 @@ export default function PaymentModal({ onClose, onSuccess }) {
       });
 
       const bill = res.data.bill;
+      if (isRetailerSale && retailerPayFormat === 'EMI') {
+        window.dispatchEvent(new Event('retailer-dues-updated'));
+      }
 
       if (sendWhatsApp) {
         const phone = (bill.customer?.phone || customer?.phone || '').replace(/[^0-9]/g, '');

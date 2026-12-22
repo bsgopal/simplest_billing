@@ -30,7 +30,8 @@ const ROUTE_LABELS = {
   '/categories': 'Categories & Units',
   '/stock': 'Stock Inward',
   '/customers': 'Customers & Ledger',
-  '/retailers': 'Retailers & EMI',
+  '/retailers': 'Retailers',
+  '/retailer-ledger': 'Retailer Payment Ledger',
   '/suppliers': 'Suppliers & Vendors',
   '/purchases': 'Purchases Inward',
   '/purchases/new': 'Purchases Inward',
@@ -64,7 +65,7 @@ export default function Header() {
         const dues = res.data?.dues || [];
         setWeeklyDues(dues);
 
-        // Push browser notification to owner for this week's retailer EMI dues
+        // Push browser notification to owner for this week's retailer EMI dues (once per session)
         if (
           dues.length > 0 &&
           !pushedNotifRef.current &&
@@ -91,8 +92,13 @@ export default function Header() {
         // Ignore silent background poll error
       }
     };
+
     fetchWeeklyDues();
-  }, [token, location.pathname, user?.role]);
+
+    const handleRefreshDues = () => fetchWeeklyDues();
+    window.addEventListener('retailer-dues-updated', handleRefreshDues);
+    return () => window.removeEventListener('retailer-dues-updated', handleRefreshDues);
+  }, [token, user?.role]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -166,7 +172,7 @@ export default function Header() {
             </button>
             <span className="text-[12px] text-[#9CA3AF] ml-1">/</span>
             <span className="text-[13px] font-medium text-[#111827]">
-              {ROUTE_LABELS[location.pathname] || 'Overview'}
+              {ROUTE_LABELS[location.pathname] || (location.pathname.startsWith('/retailer-ledger') ? 'Retailer Payment Ledger' : 'Overview')}
             </span>
           </div>
         </div>
@@ -224,7 +230,7 @@ export default function Header() {
                     <span className="font-semibold text-[#111827]">Retailer EMI Due This Week</span>
                     <button
                       type="button"
-                      onClick={() => { setShowDueDropdown(false); navigate('/retailers'); }}
+                      onClick={() => { setShowDueDropdown(false); navigate('/retailer-ledger'); }}
                       className="text-[11px] font-medium text-[#5B5CE6] hover:underline"
                     >
                       Open Ledger
@@ -240,7 +246,7 @@ export default function Header() {
                         <button
                           key={d.planId}
                           type="button"
-                          onClick={() => { setShowDueDropdown(false); navigate('/retailers'); }}
+                          onClick={() => { setShowDueDropdown(false); navigate(`/retailer-ledger/${d.retailerId}`); }}
                           className="w-full py-2 px-2 text-left hover:bg-[#FAFAFC] rounded-lg flex items-center justify-between gap-2 transition"
                         >
                           <div className="min-w-0">

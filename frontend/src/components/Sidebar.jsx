@@ -15,6 +15,7 @@ import {
   SunMoon, 
   Settings,
   Store,
+  CalendarClock,
   ChevronDown,
   ChevronRight,
   Folder,
@@ -62,7 +63,8 @@ export default function Sidebar() {
       icon: Users,
       children: [
         { label: 'Customers & Ledger', icon: Users, path: '/customers', isBranch: true },
-        { label: 'Retailers & EMI', icon: Store, path: '/retailers', badge: 'EMI', isBranch: true },
+        { label: 'Retailers', icon: Store, path: '/retailers', isBranch: true },
+        { label: 'Retailer Payment Ledger', icon: CalendarClock, path: '/retailer-ledger', badge: 'EMI', isBranch: true },
         { label: 'Suppliers & Vendors', icon: Truck, path: '/suppliers', isBranch: true },
         { label: 'Purchases Inward', icon: ShoppingBag, path: '/purchases', isLast: true }
       ]

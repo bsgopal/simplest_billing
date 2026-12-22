@@ -1,6 +1,8 @@
 import express from 'express';
 import { getTenantDb } from '../config/tenantConnectionManager.js';
 import { protect } from '../middleware/auth.js';
+import { withIdempotency } from '../utils/idempotency.js';
+import { parseIstDateInput, isFutureIstDate } from '../utils/istDate.js';
 
 const router = express.Router();
 
@@ -31,22 +33,29 @@ router.get('/', protect, async (req, res) => {
 
 router.post('/', protect, async (req, res) => {
   try {
-    const { category, description, amount, mode, date } = req.body;
-    if (!amount || parseFloat(amount) <= 0) {
-      return res.status(400).json({ message: 'Valid amount is required' });
-    }
-
     const models = getTenantDb(req.customerCode);
-    const exp = await models.Expense.create({
-      category: category || 'Other',
-      description: description || '',
-      amount: parseFloat(amount),
-      mode: mode || 'Cash',
-      date: date ? new Date(date) : new Date(),
-      recordedBy: req.user.name
-    });
+    return await withIdempotency(models, req, res, 'expense_create', async () => {
+      const { category, description, amount, mode, date } = req.body;
+      if (!amount || parseFloat(amount) <= 0) {
+        return res.status(400).json({ message: 'Valid amount is required' });
+      }
 
-    res.status(201).json(exp);
+      const expDate = date ? parseIstDateInput(date) : new Date();
+      if (isFutureIstDate(expDate)) {
+        return res.status(400).json({ message: 'Expense date cannot be in the future' });
+      }
+
+      const exp = await models.Expense.create({
+        category: category || 'Other',
+        description: description || '',
+        amount: parseFloat(amount),
+        mode: mode || 'Cash',
+        date: expDate,
+        recordedBy: req.user.name
+      });
+
+      return res.status(201).json(exp);
+    });
   } catch (error) {
     res.status(500).json({ message: 'Error adding expense', error: error.message });
   }

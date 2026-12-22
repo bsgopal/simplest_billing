@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import ThermalReceiptModal from '../components/ThermalReceiptModal';
 import FilterBar from '../components/FilterBar';
+import BillDetailsPanel from '../components/BillDetailsPanel';
+import AppDialog from '../components/AppDialog';
 import {
   Search,
   Printer,
@@ -910,175 +912,67 @@ export default function BillsList() {
         )}
       </div>
 
-      {/* Bill Details Side Panel (Full-screen on mobile) */}
-      {detailBill && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div className="fixed inset-0 bg-black/45" onClick={() => setDetailBill(null)} />
-          <div className="relative z-10 w-full md:max-w-md h-[100dvh] bg-white dark:bg-[#131C31] border-l border-[#E5E7EB] dark:border-[#25324D] flex flex-col shadow-2xl">
-            <div className="px-4 py-3 border-b border-[#E5E7EB] dark:border-[#25324D] flex items-center justify-between shrink-0">
-              <div>
-                <h2 className="text-[15px] font-semibold text-[#18202F] dark:text-[#F1F5F9] font-mono">
-                  {detailBill.billNo}
-                </h2>
-                <p className="text-[12px] text-[#5B6474] dark:text-[#94A3B8]">
-                  {new Date(detailBill.date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDetailBill(null)}
-                className="p-2 rounded-[6px] text-[#5B6474] hover:text-[#18202F] hover:bg-[#F3F4F6] dark:hover:bg-[#1B2742]"
-                aria-label="Close details"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <BillDetailsPanel
+        bill={detailBill}
+        onClose={() => setDetailBill(null)}
+        onReprint={(b) => setReprintBill(b)}
+        canCancel={user?.role === 'owner'}
+        onRequestCancel={(b) => {
+          setCancelModalBill(b);
+          setCancelReason('');
+        }}
+      />
 
-            <div className="flex-1 overflow-y-auto thin-scrollbar p-4 space-y-4 text-[13px]">
-              <div className="flex items-center justify-between p-3 rounded-[8px] bg-[#F7F8FA] dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#25324D]">
-                <div>
-                  <div className="text-[11px] text-[#5B6474] dark:text-[#94A3B8]">Customer</div>
-                  <div className="font-semibold">{detailBill.customer?.name || 'Walk-in'}</div>
-                  {detailBill.customer?.phone && (
-                    <div className="text-[12px] text-[#5B6474]">{detailBill.customer.phone}</div>
-                  )}
-                </div>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                    detailBill.status === 'Paid'
-                      ? 'bg-[#ECFDF5] text-[#0F7B4F]'
-                      : detailBill.status === 'Credit'
-                      ? 'bg-[#FEF3C7] text-[#92400E]'
-                      : 'bg-[#FEF2F2] text-[#C42B2B]'
-                  }`}
-                >
-                  {detailBill.status}
-                </span>
-              </div>
-
-              <div>
-                <h3 className="text-[12px] font-semibold uppercase tracking-wider text-[#5B6474] mb-2">
-                  Items ({detailBill.items?.length || 0})
-                </h3>
-                <div className="border border-[#E5E7EB] dark:border-[#25324D] rounded-[8px] divide-y divide-[#E5E7EB] dark:divide-[#25324D]">
-                  {(detailBill.items || []).map((it, idx) => (
-                    <div key={idx} className="px-3 py-2 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-medium truncate">{it.name}</div>
-                        <div className="text-[11px] text-[#5B6474] tabular-nums">
-                          {it.qty} {it.unit} × {formatInr(it.rate)}
-                        </div>
-                      </div>
-                      <div className="font-semibold tabular-nums shrink-0">{formatInr(it.amount)}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-[8px] bg-[#F7F8FA] dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#25324D] space-y-1.5 text-[12px]">
-                <div className="flex justify-between">
-                  <span className="text-[#5B6474]">Subtotal</span>
-                  <span className="font-medium tabular-nums">{formatInr(detailBill.subTotal)}</span>
-                </div>
-                {detailBill.billDiscount > 0 && (
-                  <div className="flex justify-between text-[#C42B2B]">
-                    <span>Discount</span>
-                    <span className="font-medium tabular-nums">-{formatInr(detailBill.billDiscount)}</span>
-                  </div>
-                )}
-                {detailBill.taxAmount > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-[#5B6474]">Tax (GST)</span>
-                    <span className="font-medium tabular-nums">{formatInr(detailBill.taxAmount)}</span>
-                  </div>
-                )}
-                <div className="pt-1.5 border-t border-[#E5E7EB] dark:border-[#25324D] flex justify-between text-[14px] font-bold">
-                  <span>Grand Total</span>
-                  <span className="tabular-nums">{formatInr(detailBill.grandTotal)}</span>
-                </div>
-                <div className="pt-1 text-[11px] text-[#5B6474]">
-                  Payment: <span className="font-medium text-[#18202F] dark:text-[#F1F5F9]">{getPaymentModesText(detailBill)}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-3 border-t border-[#E5E7EB] dark:border-[#25324D] flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setReprintBill(detailBill)}
-                className="flex-1 h-[40px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Reprint</span>
-              </button>
-              {user?.role === 'owner' && detailBill.status !== 'Cancelled' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCancelModalBill(detailBill);
-                    setCancelReason('');
-                  }}
-                  className="h-[40px] px-4 rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#C42B2B] text-[13px] font-semibold inline-flex items-center gap-1.5"
-                >
-                  <XCircle className="w-4 h-4" />
-                  <span>Cancel</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Existing Receipt Modal */}
       {reprintBill && (
         <ThermalReceiptModal bill={reprintBill} onClose={() => setReprintBill(null)} />
       )}
 
-      {/* Cancel Bill Confirmation Modal */}
-      {cancelModalBill && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#131C31] rounded-[8px] max-w-sm w-full p-5 shadow-2xl border border-[#E5E7EB] dark:border-[#25324D]">
-            <div className="flex items-center gap-2 text-[#C42B2B] dark:text-[#F87171] font-semibold text-[15px] mb-1">
-              <AlertTriangle className="w-5 h-5 shrink-0" />
-              <span>Cancel Bill {cancelModalBill.billNo}?</span>
-            </div>
-            <p className="text-[12px] text-[#5B6474] dark:text-[#94A3B8] leading-relaxed">
-              Amount: <strong className="text-[#18202F] dark:text-[#F1F5F9] tabular-nums">{formatInr(cancelModalBill.grandTotal)}</strong>. Cancelling will reverse stock units and remove any credit due. This cannot be undone.
-            </p>
-
-            <div className="mt-3">
-              <label className="text-[12px] font-semibold block mb-1">Cancellation Reason *</label>
-              <textarea
-                required
-                rows="2"
-                placeholder="e.g. Customer returned goods, entered wrong items..."
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] focus:outline-none focus:border-[#C42B2B]"
-                autoFocus
-              />
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setCancelModalBill(null)}
-                className="h-[38px] rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] text-[13px] font-medium"
-              >
-                Keep Bill
-              </button>
-              <button
-                type="button"
-                onClick={handleCancelBill}
-                disabled={cancelling || !cancelReason.trim()}
-                className="h-[38px] rounded-[6px] bg-[#C42B2B] hover:bg-[#A62020] disabled:opacity-50 text-white text-[13px] font-semibold"
-              >
-                {cancelling ? 'Cancelling...' : 'Confirm Cancel'}
-              </button>
-            </div>
+      <AppDialog
+        isOpen={Boolean(cancelModalBill)}
+        onClose={() => !cancelling && setCancelModalBill(null)}
+        size="sm"
+        title={`Cancel Bill ${cancelModalBill?.billNo || ''}?`}
+        subtitle={cancelModalBill ? `Amount: ${formatInr(cancelModalBill.grandTotal)}` : ''}
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setCancelModalBill(null)}
+              disabled={cancelling}
+              className="h-[38px] rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] text-[13px] font-medium"
+            >
+              Keep Bill
+            </button>
+            <button
+              type="button"
+              onClick={handleCancelBill}
+              disabled={cancelling || !cancelReason.trim()}
+              className="h-[38px] rounded-[6px] bg-[#C42B2B] hover:bg-[#A62020] disabled:opacity-50 text-white text-[13px] font-semibold"
+            >
+              {cancelling ? 'Cancelling...' : 'Confirm Cancel'}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <div className="flex items-start gap-2 text-[#C42B2B] dark:text-[#F87171] text-[12px] leading-relaxed">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>Cancelling will reverse stock units and remove any credit due. This cannot be undone.</span>
+          </div>
+          <div>
+            <label className="text-[12px] font-semibold block mb-1">Cancellation Reason *</label>
+            <textarea
+              required
+              rows="3"
+              placeholder="e.g. Customer returned goods, entered wrong items..."
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              className="w-full px-3 py-2 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] focus:outline-none focus:border-[#C42B2B]"
+              autoFocus
+            />
           </div>
         </div>
-      )}
+      </AppDialog>
     </div>
   );
 }

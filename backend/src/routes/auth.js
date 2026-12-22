@@ -236,6 +236,18 @@ router.post('/users', protect, authorize('owner', 'admin'), async (req, res) => 
     }
 
     const { User } = getTenantDb(req.customerCode);
+    if (pin) {
+      const cleanPin = String(pin).trim();
+      if (!/^\d{4}$/.test(cleanPin)) {
+        return res.status(400).json({ message: 'PIN must be exactly 4 digits' });
+      }
+      const existingUsers = await User.find({ isActive: true });
+      for (const u of existingUsers) {
+        if (u.pin && await bcrypt.compare(cleanPin, u.pin)) {
+          return res.status(409).json({ message: 'This 4-digit PIN is already used by another staff member' });
+        }
+      }
+    }
     const salt = await bcrypt.genSalt(10);
     const hashedPin = pin ? await bcrypt.hash(String(pin), salt) : '';
     const hashedPassword = password ? await bcrypt.hash(String(password), salt) : '';

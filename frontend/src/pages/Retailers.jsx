@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import FilterBar from '../components/FilterBar';
+import RetailerFormModal from '../components/RetailerFormModal';
 import {
   Plus,
   Search,
@@ -833,150 +834,16 @@ export default function Retailers() {
         )}
       </div>
 
-      {/* CREATE / EDIT RETAILER DIALOG (~640px wide, full-screen on mobile) */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center md:p-4">
-          <form
-            onSubmit={handleSaveRetailer}
-            noValidate
-            className="bg-white dark:bg-[#131C31] w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-[640px] md:rounded-[8px] border border-[#E5E7EB] dark:border-[#25324D] shadow-2xl flex flex-col"
-          >
-            {/* Fixed Header */}
-            <div className="px-5 py-3.5 border-b border-[#E5E7EB] dark:border-[#25324D] flex items-center justify-between shrink-0">
-              <h3 className="text-[15px] font-semibold">
-                {editingRetailer ? 'Edit Retailer' : 'Create Retailer'}
-              </h3>
-              <button type="button" onClick={handleCloseModal} className="p-1.5 text-[#5B6474] hover:text-[#18202F]">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto thin-scrollbar p-5 space-y-4">
-              {duplicateWarning && (
-                <div className="p-2.5 rounded-[6px] bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-[12px] flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{duplicateWarning}</span>
-                </div>
-              )}
-
-              {/* Row 1: Shop & Owner Name */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[12px] font-semibold mb-1">Shop Name *</label>
-                  <input
-                    type="text"
-                    value={form.businessName}
-                    onChange={(e) => {
-                      setForm({ ...form, businessName: e.target.value });
-                      setFieldErrors((p) => ({ ...p, businessName: '' }));
-                    }}
-                    placeholder="e.g. Sri Murugan Traders"
-                    className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
-                    autoFocus
-                  />
-                  {fieldErrors.businessName && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.businessName}</p>}
-                </div>
-                <div>
-                  <label className="block text-[12px] font-semibold mb-1">Owner Name *</label>
-                  <input
-                    type="text"
-                    value={form.name}
-                    onChange={(e) => {
-                      setForm({ ...form, name: e.target.value });
-                      setFieldErrors((p) => ({ ...p, name: '' }));
-                    }}
-                    placeholder="e.g. Karthik"
-                    className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
-                  />
-                  {fieldErrors.name && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.name}</p>}
-                </div>
-              </div>
-
-              {/* Row 2: Mobile & GSTIN */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[12px] font-semibold mb-1">Mobile (Optional, 10 digits)</label>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={form.phone}
-                    onChange={(e) => {
-                      setForm({ ...form, phone: e.target.value });
-                      setFieldErrors((p) => ({ ...p, phone: '' }));
-                    }}
-                    placeholder="10-digit mobile"
-                    className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] tabular-nums"
-                  />
-                  {fieldErrors.phone && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.phone}</p>}
-                </div>
-                <div>
-                  <label className="block text-[12px] font-semibold mb-1">GSTIN (Optional, 15 characters)</label>
-                  <input
-                    type="text"
-                    maxLength={15}
-                    value={form.gstin}
-                    onChange={(e) => {
-                      setForm({ ...form, gstin: e.target.value.toUpperCase() });
-                      setFieldErrors((p) => ({ ...p, gstin: '' }));
-                    }}
-                    placeholder="e.g. 29ABCDE1234F1Z5"
-                    className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] font-mono uppercase"
-                  />
-                  {fieldErrors.gstin && <p className="text-[11px] text-[#C42B2B] mt-1">{fieldErrors.gstin}</p>}
-                  {editingRetailer?.gstin && !GSTIN_REGEX.test(editingRetailer.gstin.trim().toUpperCase()) && !fieldErrors.gstin && (
-                    <p className="text-[11px] text-[#B45309] mt-1">
-                      Existing GSTIN does not match standard 15-character format.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Address */}
-              <div>
-                <label className="block text-[12px] font-semibold mb-1">Address</label>
-                <input
-                  type="text"
-                  value={form.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  placeholder="Full shop address"
-                  className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
-                />
-              </div>
-
-              {/* Notes */}
-              <div className="pt-2 border-t border-[#E5E7EB] dark:border-[#25324D]">
-                <label className="block text-[12px] font-semibold mb-1">Notes</label>
-                <textarea
-                  rows="2"
-                  value={form.notes}
-                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  placeholder="Optional retailer notes..."
-                  className="w-full px-3 py-2 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
-                />
-              </div>
-            </div>
-
-            {/* Fixed Footer */}
-            <div className="px-5 py-3 border-t border-[#E5E7EB] dark:border-[#25324D] flex items-center justify-end gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                className="h-[38px] px-4 rounded-[6px] border border-[#E5E7EB] text-[13px] font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={savingRetailer}
-                className="h-[38px] px-4 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white text-[13px] font-semibold"
-              >
-                {savingRetailer ? 'Saving...' : 'Save Retailer'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <RetailerFormModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        editingRetailer={editingRetailer}
+        existingRetailers={retailers}
+        onSaved={(saved) => {
+          fetchRetailers();
+          if (saved?._id) setHighlightedId(saved._id);
+        }}
+      />
     </div>
   );
 }

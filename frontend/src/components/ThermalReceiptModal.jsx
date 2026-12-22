@@ -12,11 +12,14 @@ export default function ThermalReceiptModal({ bill, onClose, onNewBill }) {
     window.print();
   };
 
+  const rawPhone = (bill.customer?.phone || '').replace(/[^0-9]/g, '');
+  const hasValidPhone = /^[6-9]\d{9}$/.test(rawPhone);
+
   const handleWhatsApp = () => {
-    const phone = bill.customer?.phone?.replace(/[^0-9]/g, '');
+    if (!hasValidPhone) return;
     let msg = `*${shop?.shopName || 'Shop Receipt'}*\n`;
     msg += `Bill No: ${bill.billNo}\n`;
-    msg += `Date: ${new Date(bill.date).toLocaleString()}\n`;
+    msg += `Date: ${new Date(bill.date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}\n`;
     msg += `Customer: ${bill.customer?.name || 'Walk-in'}\n\n`;
     msg += `*Items:*\n`;
     bill.items.forEach((it, idx) => {
@@ -30,7 +33,7 @@ export default function ThermalReceiptModal({ bill, onClose, onNewBill }) {
     }
     msg += `\nThank you for shopping with us! Visit again!`;
 
-    const url = phone ? `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    const url = `https://wa.me/91${rawPhone}?text=${encodeURIComponent(msg)}`;
     window.open(url, '_blank');
   };
 
@@ -179,7 +182,9 @@ export default function ThermalReceiptModal({ bill, onClose, onNewBill }) {
           </button>
           <button
             onClick={handleWhatsApp}
-            className="flex items-center justify-center gap-1.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs transition shadow-xs"
+            disabled={!hasValidPhone}
+            title={hasValidPhone ? 'Send receipt on WhatsApp' : 'No valid 10-digit phone number'}
+            className="flex items-center justify-center gap-1.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black rounded-xl text-xs transition shadow-xs"
           >
             <Share2 className="w-4 h-4" />
             <span>WhatsApp</span>

@@ -19,6 +19,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useBilling } from '../context/BillingContext';
 import { useToast } from '../context/ToastContext';
+import AppDialog from '../components/AppDialog';
+import MobileKeypadSheet from '../components/MobileKeypadSheet';
 
 const DENOMINATIONS = [500, 200, 100, 50, 20, 10];
 
@@ -717,110 +719,88 @@ export default function DayClose() {
         </div>
       )}
 
-      {/* Confirmation Modal Before Closing */}
-      {confirmOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#131C31] rounded-[8px] max-w-sm w-full p-5 shadow-2xl border border-[#E5E7EB] dark:border-[#25324D] space-y-3">
-            <h3 className="text-[15px] font-semibold">Confirm day close</h3>
-            <div className="p-3 rounded-[6px] bg-[#F7F8FA] dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#25324D] space-y-1.5 text-[13px]">
-              <div className="flex justify-between">
-                <span className="text-[#5B6474]">Expected cash</span>
-                <span className="font-semibold tabular-nums">{formatInr(expected)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#5B6474]">Counted cash</span>
-                <span className="font-semibold tabular-nums">{formatInr(actual)}</span>
-              </div>
-              <div className="pt-1.5 border-t border-[#E5E7EB] dark:border-[#25324D] flex justify-between font-bold">
-                <span>Difference</span>
-                <span
-                  className={`tabular-nums ${
-                    Math.abs(difference) < 0.01
-                      ? 'text-[#0F7B4F]'
-                      : difference < 0
-                      ? 'text-[#C42B2B]'
-                      : 'text-[#B45309]'
-                  }`}
-                >
-                  {Math.abs(difference) < 0.01
-                    ? 'Matched (₹0.00)'
-                    : difference < 0
-                    ? `Short ${formatInr(Math.abs(difference))}`
-                    : `Extra ${formatInr(difference)}`}
-                </span>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(false)}
-                disabled={submitting}
-                className="h-[38px] rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] text-[13px] font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmClose}
-                disabled={submitting}
-                className="h-[38px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white text-[13px] font-semibold"
-              >
-                {submitting ? 'Closing...' : 'Confirm close'}
-              </button>
-            </div>
+      <AppDialog
+        isOpen={confirmOpen}
+        onClose={() => !submitting && setConfirmOpen(false)}
+        size="sm"
+        title="Confirm day close"
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(false)}
+              disabled={submitting}
+              className="h-[38px] rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] text-[13px] font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmClose}
+              disabled={submitting}
+              className="h-[38px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white text-[13px] font-semibold"
+            >
+              {submitting ? 'Closing...' : 'Confirm close'}
+            </button>
+          </div>
+        }
+      >
+        <div className="p-3 rounded-[6px] bg-[#F7F8FA] dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#25324D] space-y-1.5 text-[13px]">
+          <div className="flex justify-between">
+            <span className="text-[#5B6474]">Expected cash</span>
+            <span className="font-semibold tabular-nums">{formatInr(expected)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-[#5B6474]">Counted cash</span>
+            <span className="font-semibold tabular-nums">{formatInr(actual)}</span>
+          </div>
+          <div className="pt-1.5 border-t border-[#E5E7EB] dark:border-[#25324D] flex justify-between font-bold">
+            <span>Difference</span>
+            <span
+              className={`tabular-nums ${
+                Math.abs(difference) < 0.01
+                  ? 'text-[#0F7B4F]'
+                  : difference < 0
+                  ? 'text-[#C42B2B]'
+                  : 'text-[#B45309]'
+              }`}
+            >
+              {Math.abs(difference) < 0.01
+                ? 'Matched (₹0.00)'
+                : difference < 0
+                ? `Short ${formatInr(Math.abs(difference))}`
+                : `Extra ${formatInr(difference)}`}
+            </span>
           </div>
         </div>
-      )}
+      </AppDialog>
 
-      {/* Recent Closing Details Modal */}
-      {detailClosing && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#131C31] rounded-[8px] max-w-md w-full p-5 shadow-2xl border border-[#E5E7EB] dark:border-[#25324D] space-y-3">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] dark:border-[#25324D] pb-2.5">
-              <div>
-                <h3 className="text-[15px] font-semibold flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#0F7B4F]" />
-                  <span>
-                    Day Close —{' '}
-                    {new Date(detailClosing.date).toLocaleDateString('en-IN', {
-                      timeZone: 'Asia/Kolkata',
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric'
-                    })}
-                  </span>
-                </h3>
-                <p className="text-[11px] text-[#5B6474] mt-0.5">
-                  {detailClosing.totalBills || 0} bills • Closed by {detailClosing.closedBy || 'Owner'}
-                </p>
-              </div>
-              <button type="button" onClick={() => setDetailClosing(null)} className="p-1 text-[#5B6474] hover:text-[#18202F]">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="divide-y divide-[#E5E7EB] dark:divide-[#25324D] text-[13px]">
-              <div className="flex justify-between py-1.5"><span className="text-[#5B6474]">Opening cash</span><span className="font-semibold tabular-nums">{formatInr(detailClosing.openingCash)}</span></div>
-              <div className="flex justify-between py-1.5"><span className="text-[#5B6474]">Cash sales</span><span className="font-semibold tabular-nums">{formatInr(detailClosing.cashSales)}</span></div>
-              <div className="flex justify-between py-1.5"><span className="text-[#5B6474]">Udhar cash received</span><span className="font-semibold tabular-nums">{formatInr(detailClosing.creditPaymentsReceived)}</span></div>
-              <div className="flex justify-between py-1.5"><span className="text-[#5B6474]">Cash expenses</span><span className="font-semibold tabular-nums">−{formatInr(detailClosing.cashExpenses)}</span></div>
-              <div className="flex justify-between py-1.5 font-semibold"><span>Expected cash</span><span className="tabular-nums">{formatInr(detailClosing.expectedCash)}</span></div>
-              <div className="flex justify-between py-1.5 font-bold"><span>Counted cash</span><span className="tabular-nums">{formatInr(detailClosing.actualCashCounted)}</span></div>
-              <div className="flex justify-between py-1.5 font-semibold"><span>Difference</span><span className="tabular-nums">{formatInr(detailClosing.difference)}</span></div>
-              <div className="flex justify-between py-1.5"><span className="text-[#5B6474]">UPI / Card / Udhar</span><span className="font-medium tabular-nums">{formatInr(detailClosing.upiSales)} / {formatInr(detailClosing.cardSales)} / {formatInr(detailClosing.creditSales)}</span></div>
-            </div>
-
-            {detailClosing.note && (
-              <div className="p-2.5 rounded-[6px] bg-[#F7F8FA] dark:bg-[#0F1626] text-[12px]">
-                <span className="text-[#5B6474]">Note: </span>{detailClosing.note}
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
+      <AppDialog
+        isOpen={Boolean(detailClosing)}
+        onClose={() => setDetailClosing(null)}
+        size="lg"
+        title={
+          detailClosing
+            ? `Day Close — ${new Date(detailClosing.date).toLocaleDateString('en-IN', {
+                timeZone: 'Asia/Kolkata',
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+              })}`
+            : 'Day Close Details'
+        }
+        subtitle={
+          detailClosing
+            ? `${detailClosing.totalBills || 0} bills • Closed by ${detailClosing.closedBy || 'Owner'}`
+            : ''
+        }
+        footer={
+          detailClosing ? (
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => handlePrintClosing(detailClosing)}
-                className="h-[38px] rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] text-[13px] font-medium inline-flex items-center justify-center gap-1.5"
+                className="h-[40px] rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] text-[13px] font-medium inline-flex items-center justify-center gap-1.5"
               >
                 <Printer className="w-4 h-4 text-[#2454D6]" />
                 <span>Print</span>
@@ -829,57 +809,46 @@ export default function DayClose() {
                 type="button"
                 onClick={() => handleExportClosingPdf(detailClosing)}
                 disabled={exportingPdf}
-                className="h-[38px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                className="h-[40px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
                 <FileText className="w-4 h-4" />
                 <span>{exportingPdf ? 'Exporting...' : 'PDF'}</span>
               </button>
             </div>
+          ) : null
+        }
+      >
+        {detailClosing && (
+          <div className="space-y-3">
+            <div className="divide-y divide-[#E5E7EB] dark:divide-[#25324D] text-[13px]">
+              <div className="flex justify-between py-2"><span className="text-[#5B6474]">Opening cash</span><span className="font-semibold tabular-nums">{formatInr(detailClosing.openingCash)}</span></div>
+              <div className="flex justify-between py-2"><span className="text-[#5B6474]">Cash sales</span><span className="font-semibold tabular-nums">{formatInr(detailClosing.cashSales)}</span></div>
+              <div className="flex justify-between py-2"><span className="text-[#5B6474]">Udhar cash received</span><span className="font-semibold tabular-nums">{formatInr(detailClosing.creditPaymentsReceived)}</span></div>
+              <div className="flex justify-between py-2"><span className="text-[#5B6474]">Cash expenses</span><span className="font-semibold tabular-nums">−{formatInr(detailClosing.cashExpenses)}</span></div>
+              {(detailClosing.cashPaidToSuppliers || 0) > 0 && (
+                <div className="flex justify-between py-2"><span className="text-[#5B6474]">Cash paid to suppliers / purchases</span><span className="font-semibold tabular-nums">−{formatInr(detailClosing.cashPaidToSuppliers)}</span></div>
+              )}
+              <div className="flex justify-between py-2 font-semibold"><span>Expected cash</span><span className="tabular-nums">{formatInr(detailClosing.expectedCash)}</span></div>
+              <div className="flex justify-between py-2 font-bold"><span>Counted cash</span><span className="tabular-nums">{formatInr(detailClosing.actualCashCounted)}</span></div>
+              <div className="flex justify-between py-2 font-semibold"><span>Difference</span><span className="tabular-nums">{formatInr(detailClosing.difference)}</span></div>
+              <div className="flex justify-between py-2"><span className="text-[#5B6474]">UPI / Card / Udhar</span><span className="font-medium tabular-nums">{formatInr(detailClosing.upiSales)} / {formatInr(detailClosing.cardSales)} / {formatInr(detailClosing.creditSales)}</span></div>
+            </div>
+            {detailClosing.note && (
+              <div className="p-3 rounded-[6px] bg-[#F7F8FA] dark:bg-[#0F1626] text-[12px]">
+                <span className="text-[#5B6474]">Note: </span>{detailClosing.note}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </AppDialog>
 
-      {/* Mobile Numeric Keypad Sheet (< 768px) */}
-      {showMobileKeypad && (
-        <div className="md:hidden fixed inset-0 z-50 bg-black/50 flex flex-col justify-end">
-          <div className="bg-white dark:bg-[#131C31] rounded-t-2xl p-4 space-y-3 border-t border-[#E5E7EB] dark:border-[#25324D]">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold">Enter counted cash</span>
-              <button type="button" onClick={() => setShowMobileKeypad(false)} className="p-1 text-[#5B6474]">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-3 rounded-[8px] bg-[#F7F8FA] dark:bg-[#0F1626] text-right font-mono text-[22px] font-bold tabular-nums">
-              ₹{actualCash || '0'}
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => {
-                    setActualCash((prev) => {
-                      if (k === '⌫') return prev.slice(0, -1);
-                      if (k === '.' && prev.includes('.')) return prev;
-                      return prev + k;
-                    });
-                  }}
-                  className="h-[44px] rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] bg-[#F7F8FA] dark:bg-[#1A2540] text-[16px] font-semibold"
-                >
-                  {k}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowMobileKeypad(false)}
-              className="w-full h-[44px] rounded-[6px] bg-[#2454D6] text-white text-[14px] font-semibold"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
+      <MobileKeypadSheet
+        isOpen={showMobileKeypad}
+        title="Enter counted cash (₹)"
+        value={actualCash}
+        onChange={(val) => setActualCash(val)}
+        onClose={() => setShowMobileKeypad(false)}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import express from 'express';
 import { getTenantDb } from '../config/tenantConnectionManager.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { withIdempotency } from '../utils/idempotency.js';
 
 const router = express.Router();
 
@@ -37,6 +38,8 @@ function addFrequencyInterval(baseDate, frequency, step) {
 
 router.post('/', protect, async (req, res) => {
   try {
+    const models = getTenantDb(req.customerCode);
+    return await withIdempotency(models, req, res, 'bill_create', async () => {
     const {
       items,
       customer,
@@ -58,7 +61,6 @@ router.post('/', protect, async (req, res) => {
       return res.status(400).json({ message: 'Please add at least one item to the bill' });
     }
 
-    const models = getTenantDb(req.customerCode);
     const settings = await models.ShopSetting.findOne();
     const effectiveChargeGst = isNonGst ? false : Boolean(settings?.chargeGst);
 
@@ -384,9 +386,10 @@ router.post('/', protect, async (req, res) => {
       });
     }
 
-    res.status(201).json({
+    return res.status(201).json({
       message: 'Bill created successfully',
       bill: newBill
+    });
     });
   } catch (error) {
     console.error('Error creating bill:', error);

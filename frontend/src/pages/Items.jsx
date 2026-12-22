@@ -31,6 +31,8 @@ import { useToast } from '../context/ToastContext';
 import TransliterateInput from '../components/TransliterateInput';
 import BarcodeStockModal from '../components/BarcodeStockModal';
 import BarcodeCheatSheetModal from '../components/BarcodeCheatSheetModal';
+import ProductFormModal from '../components/ProductFormModal';
+import AppDialog from '../components/AppDialog';
 
 function formatInr(val) {
   return new Intl.NumberFormat('en-IN', {
@@ -971,272 +973,44 @@ export default function Items() {
       </div>
 
       {/* Add / Edit Item Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto">
-          <form
-            onSubmit={handleSaveItem}
-            noValidate
-            className="dash-dropdown bg-white dark:bg-[#131C31] rounded-[8px] max-w-lg w-full p-5 border border-[#E2E6ED] dark:border-[#25324D] my-auto"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[#E2E6ED] dark:border-[#25324D] mb-4">
-              <h3 className="font-semibold dash-text-primary text-[16px]">
-                {editingItem ? 'Edit product' : 'Add new product'}
-              </h3>
-              <button type="button" onClick={handleCloseModal} className="dash-text-secondary hover:dash-text-primary p-1">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <ProductFormModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        editingItem={editingItem}
+        categories={categories}
+        units={units}
+        onSaved={fetchItems}
+      />
 
-            <div className="space-y-4 max-h-[68vh] overflow-y-auto pr-1">
-              {/* Group 1: Basic Details */}
-              <div className="space-y-3">
-                <div className="text-[11px] font-semibold uppercase tracking-wider dash-text-secondary">
-                  Basic details
-                </div>
-
-                <div>
-                  <label className="text-[12px] font-medium dash-text-primary block mb-1">Product name *</label>
-                  <TransliterateInput
-                    required
-                    placeholder="Enter product name..."
-                    value={formData.name}
-                    onChange={(e) => updateFormField({ name: e.target.value })}
-                    className={`w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border rounded-[6px] text-[13px] dash-text-primary focus:outline-none focus:border-[#2454D6] ${
-                      formErrors.name ? 'border-[#C42B2B]' : 'border-[#E2E6ED] dark:border-[#25324D]'
-                    }`}
-                  />
-                  {formErrors.name && (
-                    <p className="text-[11px] text-[#C42B2B] dark:text-[#F87171] mt-1">{formErrors.name}</p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Category *</label>
-                    <select
-                      value={formData.category}
-                      onChange={(e) => updateFormField({ category: e.target.value })}
-                      className={`w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border rounded-[6px] text-[13px] dash-text-primary focus:outline-none focus:border-[#2454D6] ${
-                        formErrors.category ? 'border-[#C42B2B]' : 'border-[#E2E6ED] dark:border-[#25324D]'
-                      }`}
-                    >
-                      <option value="">-- Select category --</option>
-                      {categories.map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                    {formErrors.category && (
-                      <p className="text-[11px] text-[#C42B2B] dark:text-[#F87171] mt-1">{formErrors.category}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Unit *</label>
-                    <select
-                      value={formData.unit}
-                      onChange={(e) => updateFormField({ unit: e.target.value })}
-                      className={`w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border rounded-[6px] text-[13px] dash-text-primary focus:outline-none focus:border-[#2454D6] ${
-                        formErrors.unit ? 'border-[#C42B2B]' : 'border-[#E2E6ED] dark:border-[#25324D]'
-                      }`}
-                    >
-                      {units.map((u) => {
-                        const uName = typeof u === 'string' ? u : u.name;
-                        return <option key={uName} value={uName}>{uName}</option>;
-                      })}
-                    </select>
-                    {formErrors.unit && (
-                      <p className="text-[11px] text-[#C42B2B] dark:text-[#F87171] mt-1">{formErrors.unit}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Short code</label>
-                    <input
-                      type="text"
-                      placeholder="Auto-generated if empty"
-                      value={formData.code}
-                      onChange={(e) => updateFormField({ code: e.target.value })}
-                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] font-mono dash-text-primary focus:outline-none focus:border-[#2454D6]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Barcode</label>
-                    <input
-                      type="text"
-                      placeholder="Scan or enter barcode"
-                      value={formData.barcode}
-                      onChange={(e) => updateFormField({ barcode: e.target.value })}
-                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] font-mono dash-text-primary focus:outline-none focus:border-[#2454D6]"
-                    />
-                  </div>
-                </div>
-
-                {/* Regional Translations Collapsible */}
-                <div className="border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setShowTranslations(!showTranslations)}
-                    className="w-full px-3 py-2 bg-[#F8FAFC] dark:bg-[#1A2540] flex items-center justify-between text-[12px] font-medium dash-text-primary"
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 dash-text-secondary" />
-                      <span>Regional language names</span>
-                    </span>
-                    <ChevronDown className={`w-4 h-4 transition-transform ${showTranslations ? 'rotate-180' : ''}`} />
-                  </button>
-                  {showTranslations && (
-                    <div className="p-3 space-y-2 border-t border-[#E2E6ED] dark:border-[#25324D]">
-                      {languageTabs.filter((l) => l.code !== 'en').map((lang) => (
-                        <div key={lang.code} className="flex items-center gap-2">
-                          <span className="w-20 text-[11px] font-medium dash-text-secondary shrink-0">{lang.native}</span>
-                          <TransliterateInput
-                            targetLang={lang.code}
-                            value={formData.translations?.[lang.code] || ''}
-                            onChange={(e) => updateFormField({
-                              translations: { ...(formData.translations || {}), [lang.code]: e.target.value }
-                            })}
-                            placeholder={`${lang.label} name`}
-                            className="w-full h-[32px] px-2.5 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[12px] dash-text-primary"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Group 2: Pricing & Tax */}
-              <div className="space-y-3 pt-3 border-t border-[#E2E6ED] dark:border-[#25324D]">
-                <div className="text-[11px] font-semibold uppercase tracking-wider dash-text-secondary">
-                  Pricing &amp; tax
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Cost price (₹)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={formData.purchasePrice}
-                      onChange={(e) => updateFormField({ purchasePrice: e.target.value })}
-                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] tabular-nums dash-text-primary focus:outline-none focus:border-[#2454D6]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Selling price (₹) *</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={formData.sellingPrice}
-                      onChange={(e) => updateFormField({ sellingPrice: e.target.value })}
-                      className={`w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border rounded-[6px] text-[13px] font-semibold tabular-nums dash-text-primary focus:outline-none focus:border-[#2454D6] ${
-                        formErrors.sellingPrice ? 'border-[#C42B2B]' : 'border-[#E2E6ED] dark:border-[#25324D]'
-                      }`}
-                    />
-                    {formErrors.sellingPrice && (
-                      <p className="text-[11px] text-[#C42B2B] dark:text-[#F87171] mt-1">{formErrors.sellingPrice}</p>
-                    )}
-                  </div>
-                  <div>
-                    <label className="text-[12px] font-medium dash-text-primary block mb-1">GST %</label>
-                    <select
-                      value={formData.gstPercent}
-                      onChange={(e) => updateFormField({ gstPercent: Number(e.target.value) })}
-                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] dash-text-primary focus:outline-none focus:border-[#2454D6]"
-                    >
-                      {[0, 5, 12, 18, 28].map((g) => (
-                        <option key={g} value={g}>{g}%</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Non-blocking warning if selling price < cost price */}
-                {sellingBelowCost && (
-                  <div className="p-2.5 rounded-[6px] bg-[#FFFBEB] dark:bg-amber-950/40 border border-[#FDE68A] dark:border-amber-800 text-[#B45309] dark:text-[#FBBF24] text-[12px] flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>Selling price is lower than cost price. You can still save if intentional.</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Group 3: Stock & POS */}
-              <div className="space-y-3 pt-3 border-t border-[#E2E6ED] dark:border-[#25324D]">
-                <div className="text-[11px] font-semibold uppercase tracking-wider dash-text-secondary">
-                  Stock &amp; POS
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[12px] font-medium dash-text-primary block mb-1">
-                      {editingItem ? 'Current stock' : 'Opening stock'}
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={formData.openingStock}
-                      onChange={(e) => updateFormField({ openingStock: e.target.value })}
-                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] tabular-nums dash-text-primary focus:outline-none focus:border-[#2454D6]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[12px] font-medium dash-text-primary block mb-1">Low stock alert limit</label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      value={formData.lowStockLevel}
-                      onChange={(e) => updateFormField({ lowStockLevel: e.target.value })}
-                      className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] tabular-nums dash-text-primary focus:outline-none focus:border-[#2454D6]"
-                    />
-                  </div>
-                </div>
-
-                <label className="flex items-center gap-2 text-[13px] font-medium dash-text-primary cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={formData.isQuickItem}
-                    onChange={(e) => updateFormField({ isQuickItem: e.target.checked })}
-                    className="w-4 h-4 accent-[#2454D6] rounded"
-                  />
-                  <span>Show in POS quick bar</span>
-                </label>
-              </div>
-            </div>
-
-            <div className="mt-4 pt-3 border-t border-[#E2E6ED] dark:border-[#25324D] flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                className="dash-btn-flat h-[36px] px-4 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] dash-text-primary text-[13px] font-medium hover:bg-[#F8FAFC] dark:hover:bg-[#1B2742]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={savingItem}
-                className="dash-btn-flat h-[36px] px-4 rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[13px] font-semibold disabled:opacity-50"
-              >
-                {savingItem ? 'Saving...' : 'Save product'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Stock Adjustment Modal */}
-      {adjustItem && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handleStockAdjust} className="dash-dropdown bg-white dark:bg-[#131C31] rounded-[8px] max-w-sm w-full p-5 border border-[#E2E6ED] dark:border-[#25324D] space-y-3">
-            <h3 className="font-semibold dash-text-primary text-[15px]">Adjust stock: {adjustItem.name}</h3>
-            <p className="text-[12px] dash-text-secondary">
-              Current stock: <strong className="dash-text-primary tabular-nums">{adjustItem.currentStock} {adjustItem.unit}</strong>
-            </p>
-
+      <AppDialog
+        isOpen={Boolean(adjustItem)}
+        onClose={() => !savingAdjust && setAdjustItem(null)}
+        size="sm"
+        title={adjustItem ? `Adjust stock: ${adjustItem.name}` : 'Adjust stock'}
+        subtitle={adjustItem ? `Current stock: ${adjustItem.currentStock} ${adjustItem.unit}` : ''}
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAdjustItem(null)}
+              disabled={savingAdjust}
+              className="dash-btn-flat h-[36px] px-4 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] dash-text-primary text-[13px] font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="stock-adjust-form"
+              disabled={savingAdjust}
+              className="dash-btn-flat h-[36px] px-4 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold disabled:opacity-50"
+            >
+              {savingAdjust ? 'Saving...' : 'Save adjustment'}
+            </button>
+          </div>
+        }
+      >
+        {adjustItem && (
+          <form id="stock-adjust-form" onSubmit={handleStockAdjust} className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -1291,26 +1065,9 @@ export default function Items() {
                 <option value="Other">Other</option>
               </select>
             </div>
-
-            <div className="pt-2 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setAdjustItem(null)}
-                className="dash-btn-flat h-[36px] px-4 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] dash-text-primary text-[13px] font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={savingAdjust}
-                className="dash-btn-flat h-[36px] px-4 rounded-[6px] bg-[#F2A900] hover:bg-[#D99700] text-[#14213D] text-[13px] font-semibold disabled:opacity-50"
-              >
-                {savingAdjust ? 'Saving...' : 'Save adjustment'}
-              </button>
-            </div>
           </form>
-        </div>
-      )}
+        )}
+      </AppDialog>
 
       {/* Barcode Fast Stock Management Modal */}
       <BarcodeStockModal

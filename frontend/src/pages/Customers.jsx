@@ -22,6 +22,9 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import TableWorkspace, { NoMatchingRecords } from '../components/TableWorkspace';
 import FilterBar from '../components/FilterBar';
+import AppDialog from '../components/AppDialog';
+import PartyPaymentDialog from '../components/PartyPaymentDialog';
+import CustomerFormModal from '../components/CustomerFormModal';
 
 const PAGE_SIZE = 25;
 const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
@@ -898,24 +901,59 @@ export default function Customers() {
         )}
       </div>
 
-      {/* Ledger Side Panel (Full-screen on mobile) */}
-      {ledgerCustomer && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div className="fixed inset-0 bg-black/45" onClick={() => setLedgerCustomer(null)} />
-          <div className="relative z-10 w-full md:max-w-lg h-[100dvh] bg-white dark:bg-[#131C31] border-l border-[#E5E7EB] dark:border-[#25324D] flex flex-col shadow-2xl">
-            <div className="px-4 py-3 border-b border-[#E5E7EB] dark:border-[#25324D] flex items-center justify-between shrink-0">
-              <div className="min-w-0">
-                <h2 className="text-[15px] font-semibold truncate">{ledgerCustomer.name}</h2>
-                <p className="text-[12px] text-[#5B6474] tabular-nums">
-                  Current Due: <strong className={ledgerCustomer.balanceDue > 0 ? 'text-[#C42B2B]' : 'text-[#0F7B4F]'}>{formatInr(ledgerCustomer.balanceDue)}</strong>
-                </p>
-              </div>
-              <button type="button" onClick={() => setLedgerCustomer(null)} className="p-2 rounded-[6px] text-[#5B6474] hover:text-[#18202F]">
-                <X className="w-5 h-5" />
+      <AppDialog
+        isOpen={Boolean(ledgerCustomer)}
+        onClose={() => setLedgerCustomer(null)}
+        size="side"
+        title={ledgerCustomer?.name || 'Customer Ledger'}
+        subtitle={
+          ledgerCustomer
+            ? `Current Due: ${formatInr(ledgerCustomer.balanceDue)}${ledgerCustomer.phone ? ` • ${ledgerCustomer.phone}` : ''}`
+            : ''
+        }
+        bodyClassName="p-0 flex flex-col"
+        footer={
+          ledgerCustomer ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {ledgerCustomer.balanceDue > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPayModalCustomer(ledgerCustomer);
+                  }}
+                  className="flex-1 h-[40px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <CreditCard className="w-4 h-4" />
+                  <span>Receive payment</span>
+                </button>
+              )}
+              {ledgerCustomer.balanceDue > 0 && (
+                <button
+                  type="button"
+                  disabled={!isValidPhone(ledgerCustomer.phone)}
+                  title={isValidPhone(ledgerCustomer.phone) ? 'Send WhatsApp reminder' : 'No valid 10-digit phone number'}
+                  onClick={() => handleWhatsAppReminder(ledgerCustomer)}
+                  className="h-[40px] px-3 rounded-[6px] border border-[#A7F3D0] bg-[#ECFDF5] disabled:opacity-40 disabled:cursor-not-allowed text-[#0F7B4F] text-[13px] font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Share2 className="w-4 h-4" />
+                  <span>WhatsApp</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleExportStatementPdf}
+                disabled={exportingType === 'statement'}
+                className="h-[40px] px-3 rounded-[6px] border border-[#E5E7EB] bg-white dark:bg-[#131C31] text-[13px] font-medium inline-flex items-center gap-1.5"
+              >
+                <FileText className="w-4 h-4 text-[#C42B2B]" />
+                <span>{exportingType === 'statement' ? 'Exporting...' : 'Statement PDF'}</span>
               </button>
             </div>
-
-            {/* Date Filter + Opening/Closing Balance */}
+          ) : null
+        }
+      >
+        {ledgerCustomer && (
+          <>
             <div className="p-3 border-b border-[#E5E7EB] dark:border-[#25324D] bg-[#F7F8FA] dark:bg-[#0F1626] space-y-2 shrink-0">
               <div className="flex flex-wrap items-center gap-2 text-[12px]">
                 <input
@@ -996,237 +1034,30 @@ export default function Customers() {
                 </table>
               )}
             </div>
+          </>
+        )}
+      </AppDialog>
 
-            <div className="p-3 border-t border-[#E5E7EB] dark:border-[#25324D] flex flex-wrap items-center gap-2 shrink-0">
-              {ledgerCustomer.balanceDue > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayModalCustomer(ledgerCustomer);
-                    setPayAmount(String(ledgerCustomer.balanceDue));
-                    setPayNote('');
-                  }}
-                  className="flex-1 h-[40px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
-                >
-                  <CreditCard className="w-4 h-4" />
-                  <span>Receive payment</span>
-                </button>
-              )}
-              {ledgerCustomer.balanceDue > 0 && isValidPhone(ledgerCustomer.phone) && (
-                <button
-                  type="button"
-                  onClick={() => handleWhatsAppReminder(ledgerCustomer)}
-                  className="h-[40px] px-3 rounded-[6px] border border-[#A7F3D0] bg-[#ECFDF5] text-[#0F7B4F] text-[13px] font-semibold inline-flex items-center gap-1.5"
-                >
-                  <Share2 className="w-4 h-4" />
-                  <span>WhatsApp</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleExportStatementPdf}
-                disabled={exportingType === 'statement'}
-                className="h-[40px] px-3 rounded-[6px] border border-[#E5E7EB] bg-white dark:bg-[#131C31] text-[13px] font-medium inline-flex items-center gap-1.5"
-              >
-                <FileText className="w-4 h-4 text-[#C42B2B]" />
-                <span>{exportingType === 'statement' ? 'Exporting...' : 'Statement PDF'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PartyPaymentDialog
+        isOpen={Boolean(payModalCustomer)}
+        onClose={() => setPayModalCustomer(null)}
+        type="customer"
+        party={payModalCustomer}
+        onSuccess={() => {
+          fetchCustomers();
+          if (ledgerCustomer && payModalCustomer && ledgerCustomer._id === payModalCustomer._id) {
+            openLedger(ledgerCustomer);
+          }
+        }}
+      />
 
-      {/* Receive Payment Modal */}
-      {payModalCustomer && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handleReceivePayment} className="bg-white dark:bg-[#131C31] rounded-[8px] max-w-sm w-full p-5 shadow-2xl border border-[#E5E7EB] dark:border-[#25324D] space-y-3">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-              <h3 className="text-[15px] font-semibold">Receive payment — {payModalCustomer.name}</h3>
-              <button type="button" onClick={() => setPayModalCustomer(null)} className="text-[#5B6474]">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="text-[12px] flex justify-between p-2.5 rounded-[6px] bg-[#F7F8FA] dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#25324D]">
-              <span className="text-[#5B6474]">Current due</span>
-              <span className="font-bold text-[#C42B2B] tabular-nums">{formatInr(payModalCustomer.balanceDue)}</span>
-            </div>
-
-            <div>
-              <label className="text-[12px] font-semibold block mb-1">Amount received (₹) *</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                value={payAmount}
-                onChange={(e) => setPayAmount(e.target.value)}
-                className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[14px] font-semibold tabular-nums focus:outline-none focus:border-[#2454D6]"
-                autoFocus
-              />
-            </div>
-
-            <div>
-              <label className="text-[12px] font-semibold block mb-1">Payment mode</label>
-              <div className="grid grid-cols-3 gap-2">
-                {['Cash', 'UPI', 'Card'].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setPayMode(m)}
-                    className={`h-[34px] rounded-[6px] border text-[12px] font-semibold transition ${
-                      payMode === m
-                        ? 'bg-[#2454D6] border-[#2454D6] text-white'
-                        : 'bg-white dark:bg-[#131C31] border-[#E5E7EB] dark:border-[#25324D]'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="text-[12px] font-semibold block mb-1">Note</label>
-              <input
-                type="text"
-                placeholder="Optional note..."
-                value={payNote}
-                onChange={(e) => setPayNote(e.target.value)}
-                className="w-full h-[36px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
-              />
-            </div>
-
-            <div className="text-[12px] flex justify-between p-2.5 rounded-[6px] bg-[#ECFDF5] dark:bg-emerald-950/30 border border-[#A7F3D0] text-[#0F7B4F]">
-              <span>New balance preview</span>
-              <span className="font-bold tabular-nums">{formatInr(previewNewBalance)}</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setPayModalCustomer(null)}
-                className="h-[38px] rounded-[6px] border border-[#E5E7EB] text-[13px] font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={paying || !payAmountValid}
-                className="h-[38px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white text-[13px] font-semibold"
-              >
-                {paying ? 'Saving...' : 'Save payment'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Add / Edit Customer Modal */}
-      {customerModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handleSaveCustomer} noValidate className="bg-white dark:bg-[#131C31] rounded-[8px] max-w-md w-full p-5 shadow-2xl border border-[#E5E7EB] dark:border-[#25324D] space-y-3">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-              <h3 className="text-[15px] font-semibold">{editingCust ? 'Edit customer' : 'Add customer'}</h3>
-              <button type="button" onClick={handleCloseCustomerModal} className="text-[#5B6474]">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {duplicateWarning && (
-              <div className="p-2.5 rounded-[6px] bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-[12px] flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{duplicateWarning}</span>
-              </div>
-            )}
-
-            <div>
-              <label className="text-[12px] font-semibold block mb-1">Customer name *</label>
-              <input
-                type="text"
-                value={formData.name}
-                onChange={(e) => {
-                  setFormData({ ...formData, name: e.target.value });
-                  setFormErrors((prev) => ({ ...prev, name: '' }));
-                }}
-                className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
-                autoFocus
-              />
-              {formErrors.name && <p className="text-[11px] text-[#C42B2B] mt-1">{formErrors.name}</p>}
-            </div>
-
-            <div>
-              <label className="text-[12px] font-semibold block mb-1">Phone (10-digit mobile)</label>
-              <input
-                type="tel"
-                maxLength={10}
-                value={formData.phone}
-                onChange={(e) => {
-                  setFormData({ ...formData, phone: e.target.value });
-                  setFormErrors((prev) => ({ ...prev, phone: '' }));
-                }}
-                className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] tabular-nums"
-              />
-              {formErrors.phone && <p className="text-[11px] text-[#C42B2B] mt-1">{formErrors.phone}</p>}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="text-[12px] font-semibold block mb-1">Credit limit (₹)</label>
-                <input
-                  type="number"
-                  min="0"
-                  placeholder="0 = No limit"
-                  value={formData.creditLimit}
-                  onChange={(e) => setFormData({ ...formData, creditLimit: e.target.value })}
-                  className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] tabular-nums"
-                />
-                <p className="text-[11px] text-[#5B6474] mt-0.5">0 means no credit limit</p>
-              </div>
-              {!editingCust && (
-                <div>
-                  <label className="text-[12px] font-semibold block mb-1">Opening due (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="0"
-                    value={formData.openingBalance}
-                    onChange={(e) => setFormData({ ...formData, openingBalance: e.target.value })}
-                    className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px] tabular-nums"
-                  />
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="text-[12px] font-semibold block mb-1">Address</label>
-              <input
-                type="text"
-                value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                className="w-full h-[38px] px-3 bg-white dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#334155] rounded-[6px] text-[13px]"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={handleCloseCustomerModal}
-                className="h-[38px] px-4 rounded-[6px] border border-[#E5E7EB] text-[13px] font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={savingCustomer}
-                className="h-[38px] px-4 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white text-[13px] font-semibold"
-              >
-                {savingCustomer ? 'Saving...' : 'Save customer'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <CustomerFormModal
+        isOpen={customerModal}
+        onClose={() => setCustomerModal(false)}
+        editingCustomer={editingCust}
+        existingCustomers={allCustomers}
+        onSaved={fetchCustomers}
+      />
     </div>
   );
 }

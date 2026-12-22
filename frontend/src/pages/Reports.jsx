@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import ThermalReceiptModal from '../components/ThermalReceiptModal';
+import BillDetailsPanel from '../components/BillDetailsPanel';
 
 const PAGE_SIZE = 25;
 
@@ -806,47 +807,12 @@ export default function Reports() {
         )}
       </div>
 
-      {/* Bill Side Panel */}
-      {detailBill && (
-        <div className="fixed inset-0 z-50 flex justify-end no-print">
-          <div className="fixed inset-0 bg-black/45" onClick={() => setDetailBill(null)} />
-          <div className="relative z-10 w-full md:max-w-md h-[100dvh] bg-white dark:bg-[#131C31] border-l border-[#E5E7EB] flex flex-col shadow-2xl">
-            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between">
-              <div>
-                <h2 className="text-[15px] font-semibold font-mono">{detailBill.billNo}</h2>
-                <p className="text-[12px] text-[#5B6474]">{new Date(detailBill.date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p>
-              </div>
-              <button type="button" onClick={() => setDetailBill(null)} className="p-1.5 text-[#5B6474]">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 text-[13px]">
-              <div className="p-3 rounded-[8px] bg-[#F7F8FA] border border-[#E5E7EB] flex justify-between">
-                <span className="font-medium">{detailBill.customer?.name || 'Walk-in'}</span>
-                <span className="font-bold tabular-nums">{formatInr(detailBill.grandTotal)}</span>
-              </div>
-              <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-[8px]">
-                {(detailBill.items || []).map((it, idx) => (
-                  <div key={idx} className="px-3 py-2 flex justify-between">
-                    <span>{it.name} ({it.qty} {it.unit})</span>
-                    <span className="font-semibold tabular-nums">{formatInr(it.amount)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="p-3 border-t border-[#E5E7EB]">
-              <button
-                type="button"
-                onClick={() => setReprintBill(detailBill)}
-                className="w-full h-[40px] rounded-[6px] bg-[#2454D6] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Reprint Receipt</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <BillDetailsPanel
+        bill={detailBill}
+        onClose={() => setDetailBill(null)}
+        onReprint={(b) => setReprintBill(b)}
+        canCancel={false}
+      />
 
       {reprintBill && <ThermalReceiptModal bill={reprintBill} onClose={() => setReprintBill(null)} />}
 

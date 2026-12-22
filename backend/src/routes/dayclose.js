@@ -76,7 +76,27 @@ router.get('/current', protect, async (req, res) => {
     });
     const cashExpenses = expenses.reduce((s, e) => s + (e.amount || 0), 0);
 
-    const expectedCash = (openingCash + cashSales + creditCashReceived) - cashExpenses;
+    const [todayPurchases, todaySupplierPayments] = await Promise.all([
+      models.Purchase.find({ date: { $gte: start, $lte: end } }),
+      models.SupplierPayment.find({ date: { $gte: start, $lte: end } })
+    ]);
+    const cashPurchases = todayPurchases
+      .filter((p) => (p.paymentMode || 'CASH') === 'CASH')
+      .reduce((s, p) => s + (p.paidAmount || 0), 0);
+    const upiPurchases = todayPurchases
+      .filter((p) => p.paymentMode === 'UPI')
+      .reduce((s, p) => s + (p.paidAmount || 0), 0);
+    const cashSupplierPayments = todaySupplierPayments
+      .filter((p) => (p.mode || 'CASH') === 'CASH')
+      .reduce((s, p) => s + (p.amount || 0), 0);
+    const upiSupplierPayments = todaySupplierPayments
+      .filter((p) => p.mode === 'UPI')
+      .reduce((s, p) => s + (p.amount || 0), 0);
+
+    const cashPaidToSuppliers = cashPurchases + cashSupplierPayments;
+    const upiPaidToSuppliers = upiPurchases + upiSupplierPayments;
+
+    const expectedCash = (openingCash + cashSales + creditCashReceived) - cashExpenses - cashPaidToSuppliers;
 
     // Detect earlier days (up to 30 days back) that had transactions but no DayClose
     const lookbackStart = new Date(start.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -99,7 +119,10 @@ router.get('/current', protect, async (req, res) => {
       creditCashReceived,
       cashExpenses,
       cashRefunds: 0,
-      cashPaidToSuppliers: 0,
+      cashPurchases,
+      upiPurchases,
+      cashPaidToSuppliers,
+      upiPaidToSuppliers,
       expectedCash,
       upiSales,
       cardSales,
@@ -175,7 +198,27 @@ router.post('/', protect, authorize('owner'), async (req, res) => {
     });
     const cashExpenses = expenses.reduce((s, e) => s + (e.amount || 0), 0);
 
-    const expectedCash = (openingCash + cashSales + creditCashReceived) - cashExpenses;
+    const [todayPurchases, todaySupplierPayments] = await Promise.all([
+      models.Purchase.find({ date: { $gte: start, $lte: end } }),
+      models.SupplierPayment.find({ date: { $gte: start, $lte: end } })
+    ]);
+    const cashPurchases = todayPurchases
+      .filter((p) => (p.paymentMode || 'CASH') === 'CASH')
+      .reduce((s, p) => s + (p.paidAmount || 0), 0);
+    const upiPurchases = todayPurchases
+      .filter((p) => p.paymentMode === 'UPI')
+      .reduce((s, p) => s + (p.paidAmount || 0), 0);
+    const cashSupplierPayments = todaySupplierPayments
+      .filter((p) => (p.mode || 'CASH') === 'CASH')
+      .reduce((s, p) => s + (p.amount || 0), 0);
+    const upiSupplierPayments = todaySupplierPayments
+      .filter((p) => p.mode === 'UPI')
+      .reduce((s, p) => s + (p.amount || 0), 0);
+
+    const cashPaidToSuppliers = cashPurchases + cashSupplierPayments;
+    const upiPaidToSuppliers = upiPurchases + upiSupplierPayments;
+
+    const expectedCash = (openingCash + cashSales + creditCashReceived) - cashExpenses - cashPaidToSuppliers;
     const difference = actual - expectedCash;
 
     const record = await models.DayClose.create({
@@ -184,6 +227,10 @@ router.post('/', protect, authorize('owner'), async (req, res) => {
       cashSales,
       creditPaymentsReceived: creditCashReceived,
       cashExpenses,
+      cashPurchases,
+      upiPurchases,
+      cashPaidToSuppliers,
+      upiPaidToSuppliers,
       expectedCash,
       actualCashCounted: actual,
       difference,

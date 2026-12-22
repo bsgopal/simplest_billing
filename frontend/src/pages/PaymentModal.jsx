@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import axios from 'axios';
 import { useBilling } from '../context/BillingContext';
 import { useLanguage } from '../context/LanguageContext';
+import { generateIdempotencyKey } from '../utils/idempotency';
 import {
   CreditCard,
   QrCode,
@@ -317,6 +318,8 @@ export default function PaymentModal({ onClose, onSuccess }) {
         notes,
         isWithoutGst: Boolean(calculations?.isWithoutGst),
         billType: calculations?.isWithoutGst ? 'NON_GST' : 'GST'
+      }, {
+        headers: { 'X-Idempotency-Key': idempotencyKey }
       });
 
       const bill = res.data.bill;
@@ -403,7 +406,7 @@ export default function PaymentModal({ onClose, onSuccess }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center min-[900px]:p-4"
+      className="fixed inset-0 z-[9000] bg-black/55 backdrop-blur-[2px] flex items-center justify-center min-[900px]:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="payment-modal-title"
@@ -544,7 +547,7 @@ export default function PaymentModal({ onClose, onSuccess }) {
               <button type="button" onClick={() => setSingleModeAmount('CARD')} className="h-[30px] px-2.5 rounded-[4px] border border-[#E5E7EB] bg-[#F7F8FA] hover:bg-[#EEF3FF] text-[12px] font-semibold">
                 Card (Alt+R)
               </button>
-              {!isRetailerSale && (
+              {!isRetailerSale && customer?.customerId && !String(customer?.name || '').toLowerCase().includes('walk-in') && (
                 <button type="button" onClick={() => setSingleModeAmount('CREDIT')} className="h-[30px] px-2.5 rounded-[4px] border border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] text-[12px] font-semibold">
                   Full Udhar
                 </button>

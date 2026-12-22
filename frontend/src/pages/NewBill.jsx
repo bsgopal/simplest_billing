@@ -6,6 +6,9 @@ import { useLanguage } from '../context/LanguageContext';
 import WeightCalcModal from '../components/WeightCalcModal';
 import PaymentModal from './PaymentModal';
 import ThermalReceiptModal from '../components/ThermalReceiptModal';
+import CustomerFormModal from '../components/CustomerFormModal';
+import RetailerFormModal from '../components/RetailerFormModal';
+import AppDialog from '../components/AppDialog';
 import { 
   Search, 
   Barcode, 
@@ -1406,139 +1409,34 @@ export default function NewBill() {
         />
       )}
 
-      {/* Quick Add Customer Modal */}
-      {customerModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form onSubmit={handleAddNewCustomer} className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
-            <h3 className="font-extrabold text-slate-900 text-sm mb-3">Add Customer Profile</h3>
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1">Customer Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Ravi, Suresh..."
-                  value={newCustName}
-                  onChange={(e) => setNewCustName(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
-                  autoFocus
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1">Mobile (for WhatsApp Bill)</label>
-                <input
-                  type="tel"
-                  maxLength="10"
-                  placeholder="10-digit number"
-                  value={newCustPhone}
-                  onChange={(e) => setNewCustPhone(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:border-brand-500"
-                />
-              </div>
-            </div>
+      <CustomerFormModal
+        isOpen={customerModalOpen}
+        onClose={() => setCustomerModalOpen(false)}
+        existingCustomers={customersList}
+        onSaved={(created) => {
+          if (created?._id) {
+            setCustomersList((prev) => [created, ...prev]);
+            setCustomer({ customerId: created._id, name: created.name, phone: created.phone || '' });
+          }
+        }}
+      />
 
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setCustomerModalOpen(false)}
-                className="py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="py-2.5 bg-brand-500 text-white font-black rounded-xl text-xs"
-              >
-                Save Customer
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Quick Add Retailer Customer Modal (Separate from Regular Customer) */}
-      {retailerModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handleAddNewRetailer} className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-[#EAECEF]">
-            <h3 className="font-semibold text-[#111827] text-sm mb-3">Add Retailer Customer</h3>
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-medium text-[#4B5563] block mb-1">Shop Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Sri Murugan Store"
-                  value={newRetBusiness}
-                  onChange={(e) => setNewRetBusiness(e.target.value)}
-                  className="input-saas w-full"
-                  autoFocus
-                />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-[#4B5563] block mb-1">Owner Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Karthik"
-                  value={newRetName}
-                  onChange={(e) => setNewRetName(e.target.value)}
-                  className="input-saas w-full"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-medium text-[#4B5563] block mb-1">Mobile Number</label>
-                  <input
-                    type="tel"
-                    maxLength="10"
-                    placeholder="10-digit number"
-                    value={newRetPhone}
-                    onChange={(e) => setNewRetPhone(e.target.value)}
-                    className="input-saas w-full"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-[#4B5563] block mb-1">GST Number</label>
-                  <input
-                    type="text"
-                    maxLength="15"
-                    placeholder="15-char GSTIN"
-                    value={newRetGstin}
-                    onChange={(e) => setNewRetGstin(e.target.value.toUpperCase())}
-                    className="input-saas w-full font-mono"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-[#4B5563] block mb-1">Address</label>
-                <textarea
-                  rows={2}
-                  placeholder="Shop full address"
-                  value={newRetAddress}
-                  onChange={(e) => setNewRetAddress(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-lg text-[13px] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B5CE6]"
-                />
-              </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setRetailerModalOpen(false)}
-                className="btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="btn-primary"
-              >
-                Save Retailer
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <RetailerFormModal
+        isOpen={retailerModalOpen}
+        onClose={() => setRetailerModalOpen(false)}
+        existingRetailers={retailersList}
+        onSaved={(created) => {
+          if (created?._id) {
+            setRetailersList((prev) => [created, ...prev]);
+            setRetailer({
+              retailerId: created._id,
+              name: created.ownerName || created.name,
+              businessName: created.shopName || created.businessName,
+              phone: created.phone || ''
+            });
+          }
+        }}
+      />
 
       {/* Fast Camera Barcode Scanner for Rapid Billing */}
       <CameraBarcodeScanner

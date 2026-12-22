@@ -4,21 +4,16 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import FilterBar from '../components/FilterBar';
+import PartyPaymentDialog from '../components/PartyPaymentDialog';
+import { formatIstDate } from '../utils/istDate';
 import {
   CalendarClock,
   History,
-  X,
   IndianRupee,
-  UserCheck,
-  Clock,
   ArrowLeft,
-  RefreshCw
+  RefreshCw,
+  AlertTriangle
 } from 'lucide-react';
-
-function toLocalDateTimeInput(date = new Date()) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 export default function RetailerLedger() {
   const { id: paramRetailerId } = useParams();
@@ -26,7 +21,8 @@ export default function RetailerLedger() {
   const { user } = useAuth();
   const { showToast } = useToast();
 
-  const [ledgerData, setLedgerData] = useState({ ledger: [], emiPlans: [], bills: [] });
+  const [ledgerData, setLedgerData] = useState({ ledger: [], emiPlans: [], bills: [], retailer: null });
+  const [allRetailers, setAllRetailers] = useState([]);
   const [loadingLedger, setLoadingLedger] = useState(true);
   const [ledgerTab, setLedgerTab] = useState('LEDGER'); // 'LEDGER' | 'BILLS' | 'EMI'
   const [searchQuery, setSearchQuery] = useState('');
@@ -34,17 +30,9 @@ export default function RetailerLedger() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  // Update EMI Payment Modal
-  const [payingPlan, setPayingPlan] = useState(null);
-  const [payForm, setPayForm] = useState({
-    amount: '',
-    collectedBy: user?.name || 'Owner',
-    paidAt: toLocalDateTimeInput(),
-    mode: 'Cash',
-    status: 'Paid',
-    note: ''
-  });
-  const [savingPayment, setSavingPayment] = useState(false);
+  // Unified Payment Dialog state
+  const [payDialogOpen, setPayDialogOpen] = useState(false);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
 
   const fetchLedger = async () => {
     setLoadingLedger(true);
@@ -52,11 +40,17 @@ export default function RetailerLedger() {
       const endpoint = paramRetailerId
         ? `/api/retailers/${paramRetailerId}/ledger`
         : '/api/retailers/ledger/all';
-      const res = await axios.get(endpoint);
+      const [ledgerRes, retRes] = await Promise.all([
+        axios.get(endpoint),
+        axios.get('/api/retailers')
+      ]);
+      const retList = retRes.data?.retailers || retRes.data || [];
+      setAllRetailers(retList);
       setLedgerData({
-        ledger: res.data?.ledger || [],
-        emiPlans: res.data?.emiPlans || [],
-        bills: res.data?.bills || []
+        ledger: ledgerRes.data?.ledger || [],
+        emiPlans: ledgerRes.data?.emiPlans || [],
+        bills: ledgerRes.data?.bills || [],
+        retailer: ledgerRes.data?.retailer || retList.find((r) => r._id === paramRetailerId) || null
       });
     } catch {
       showToast('Error loading payment ledger', 'error');
@@ -70,54 +64,8 @@ export default function RetailerLedger() {
   }, [paramRetailerId]);
 
   const openPayModal = (plan) => {
-    const suggested = Math.min(plan.remainingAmount, plan.installmentAmount || plan.remainingAmount);
-    setPayingPlan(plan);
-    setPayForm({
-      amount: String(suggested),
-      collectedBy: user?.name || 'Owner',
-      paidAt: toLocalDateTimeInput(),
-      mode: 'Cash',
-      status: suggested >= plan.remainingAmount ? 'Completed' : 'Paid',
-      note: ''
-    });
-  };
-
-  const handleRecordEmiPayment = async (e) => {
-    e.preventDefault();
-    if (!payingPlan || savingPayment) return;
-    const amt = parseFloat(payForm.amount);
-    if (!amt || amt <= 0) {
-      showToast('Enter a valid payment amount greater than 0', 'warning');
-      return;
-    }
-    if (amt > (payingPlan.remainingAmount || 0) + 0.01) {
-      showToast(`Amount cannot exceed remaining balance (₹${Number(payingPlan.remainingAmount || 0).toFixed(2)})`, 'warning');
-      return;
-    }
-    if (!payForm.collectedBy.trim()) {
-      showToast('Collector / User name is required', 'warning');
-      return;
-    }
-
-    setSavingPayment(true);
-    try {
-      await axios.post(`/api/retailers/emi/${payingPlan._id}/pay`, {
-        amount: amt,
-        collectedBy: payForm.collectedBy.trim(),
-        paidAt: payForm.paidAt ? new Date(payForm.paidAt).toISOString() : new Date().toISOString(),
-        mode: payForm.mode,
-        status: payForm.status,
-        note: payForm.note
-      });
-      showToast(`EMI payment of ₹${amt.toFixed(2)} recorded`, 'success');
-      setPayingPlan(null);
-      await fetchLedger();
-      window.dispatchEvent(new Event('retailer-dues-updated'));
-    } catch (err) {
-      showToast(err.response?.data?.message || 'Error updating EMI payment', 'error');
-    } finally {
-      setSavingPayment(false);
-    }
+    setSelectedPlanId(plan?._id || '');
+    setPayDialogOpen(true);
   };
 
   // Compute chronological running balances on full ledger history before filtering
@@ -165,15 +113,32 @@ export default function RetailerLedger() {
     .filter((p) => (p.remainingAmount || 0) > 0 && p.status !== 'Completed' && p.status !== 'Cancelled')
     .sort((a, b) => new Date(a.createdAt || a.startDate) - new Date(b.createdAt || b.startDate));
 
-  const previewRemaining = payingPlan
-    ? Math.max(0, Math.round((payingPlan.remainingAmount - (parseFloat(payForm.amount) || 0)) * 100) / 100)
-    : 0;
+  const nextDueDate = activePlans
+    .map((p) => p.nextDueDate)
+    .filter(Boolean)
+    .sort((a, b) => new Date(a) - new Date(b))[0] || null;
+
+  const totalOutstanding = ledgerData.retailer
+    ? Number(ledgerData.retailer.balanceDue || 0)
+    : activePlans.reduce((s, p) => s + Number(p.remainingAmount || 0), 0);
+
+  const retailersWithDues = useMemo(() => {
+    const now = Date.now();
+    return [...allRetailers]
+      .filter((r) => Number(r.balanceDue || 0) > 0.01)
+      .sort((a, b) => {
+        const aOverdue = a.nextDueDate && new Date(a.nextDueDate).getTime() < now ? 1 : 0;
+        const bOverdue = b.nextDueDate && new Date(b.nextDueDate).getTime() < now ? 1 : 0;
+        if (aOverdue !== bOverdue) return bOverdue - aOverdue;
+        return Number(b.balanceDue || 0) - Number(a.balanceDue || 0);
+      });
+  }, [allRetailers]);
 
   return (
     <div className="space-y-4 pb-16 md:pb-6">
-      {/* Header Bar (No Retailer Name Displayed) */}
-      <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#EAECEF] flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      {/* Header Bar */}
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#EAECEF] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => navigate('/retailers')}
@@ -182,18 +147,49 @@ export default function RetailerLedger() {
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <div>
-            <h1 className="text-[16px] sm:text-[18px] font-semibold text-[#111827] flex items-center gap-2">
-              <CalendarClock className="w-5 h-5 text-[#5B5CE6]" strokeWidth={1.75} />
-              Payment &amp; EMI Ledger
+          <div className="min-w-0">
+            <h1 className="text-[16px] sm:text-[18px] font-semibold text-[#111827] flex items-center gap-2 truncate">
+              <CalendarClock className="w-5 h-5 text-[#2454D6] shrink-0" strokeWidth={1.75} />
+              <span className="truncate">
+                {ledgerData.retailer
+                  ? `${ledgerData.retailer.shopName || ledgerData.retailer.businessName || 'Retailer'}`
+                  : 'Retailer Payment & EMI Ledger'}
+              </span>
             </h1>
-            <p className="text-[12px] text-[#6B7280] mt-0.5">
-              Billing history, EMI installment schedules, and payment update logs
-            </p>
+            {ledgerData.retailer ? (
+              <p className="text-[12px] text-[#5B6474] mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
+                <span>Owner: <strong>{ledgerData.retailer.ownerName || ledgerData.retailer.name || '—'}</strong></span>
+                <span>Phone: <strong>{ledgerData.retailer.phone || '—'}</strong></span>
+                <span>Outstanding: <strong className="text-[#C42B2B]">₹{totalOutstanding.toFixed(2)}</strong></span>
+                <span>Next Due: <strong>{nextDueDate ? formatIstDate(nextDueDate) : '—'}</strong></span>
+              </p>
+            ) : (
+              <p className="text-[12px] text-[#6B7280] mt-0.5">
+                Select a retailer below or review all EMI schedules and payment logs
+              </p>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Change retailer"
+            value={paramRetailerId || ''}
+            onChange={(e) => {
+              const val = e.target.value;
+              navigate(val ? `/retailer-ledger/${val}` : '/retailer-ledger');
+            }}
+            className="h-[36px] px-2.5 rounded-[6px] border border-[#E5E7EB] bg-white text-[12px] font-medium max-w-[200px]"
+          >
+            <option value="">Change retailer (All)</option>
+            {allRetailers.map((r) => (
+              <option key={r._id} value={r._id}>
+                {r.shopName || r.businessName || r.name}
+                {Number(r.balanceDue || 0) > 0 ? ` (₹${Number(r.balanceDue).toFixed(0)})` : ''}
+              </option>
+            ))}
+          </select>
+
           {activePlans.length > 0 && (
             <button
               type="button"
@@ -214,6 +210,50 @@ export default function RetailerLedger() {
           </button>
         </div>
       </div>
+
+      {/* When no retailer is selected, list retailers with dues (overdue first) */}
+      {!paramRetailerId && retailersWithDues.length > 0 && (
+        <div className="bg-white rounded-xl border border-[#E5E7EB] p-4 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[13px] font-semibold text-[#18202F]">
+              Retailers with Pending Dues ({retailersWithDues.length})
+            </h2>
+            <span className="text-[11px] text-[#5B6474]">Overdue listed first</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {retailersWithDues.map((r) => {
+              const isOverdue = r.nextDueDate && new Date(r.nextDueDate).getTime() < Date.now();
+              return (
+                <button
+                  key={r._id}
+                  type="button"
+                  onClick={() => navigate(`/retailer-ledger/${r._id}`)}
+                  className="text-left p-3 rounded-[8px] border border-[#E5E7EB] hover:border-[#2454D6] hover:bg-[#F7F8FA] transition flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[13px] text-[#18202F] truncate">
+                      {r.shopName || r.businessName || r.name}
+                    </div>
+                    <div className="text-[11px] text-[#5B6474] truncate">
+                      {r.ownerName || r.name} {r.phone ? `• ${r.phone}` : ''}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="font-bold text-[13px] text-[#C42B2B] tabular-nums">
+                      ₹{Number(r.balanceDue || 0).toFixed(2)}
+                    </div>
+                    {isOverdue && (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#C42B2B]">
+                        <AlertTriangle className="w-3 h-3" /> Overdue
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Ledger & EMI History Card */}
       <div className="flex-1 min-h-0 bg-white rounded-xl border border-[#E5E7EB] p-4 flex flex-col gap-3 overflow-hidden">
@@ -362,17 +402,20 @@ export default function RetailerLedger() {
                   <th className="py-2.5 px-3 text-right">Discount</th>
                   <th className="py-2.5 px-3 text-right">Grand Total</th>
                   <th className="py-2.5 px-3 text-right">Status</th>
+                  <th className="py-2.5 px-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F3F4F6] tabular-nums">
                 {ledgerData.bills?.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-[#9CA3AF]">
+                    <td colSpan={8} className="py-10 text-center text-[#9CA3AF]">
                       No retailer bills recorded yet.
                     </td>
                   </tr>
                 ) : (
-                  ledgerData.bills.map((b) => (
+                  ledgerData.bills.map((b) => {
+                    const matchingPlan = activePlans.find((p) => p.billId === b._id || p.billNo === b.billNo);
+                    return (
                     <tr key={b._id} className="hover:bg-[#FAFAFC]">
                       <td className="py-2.5 px-3 font-mono font-semibold text-[#111827]">{b.billNo}</td>
                       <td className="py-2.5 px-3 text-[#6B7280]">
@@ -402,8 +445,20 @@ export default function RetailerLedger() {
                           {b.status}
                         </span>
                       </td>
+                      <td className="py-2.5 px-3 text-right">
+                        {matchingPlan ? (
+                          <button
+                            type="button"
+                            onClick={() => openPayModal(matchingPlan)}
+                            className="h-[28px] px-2.5 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[11px] font-semibold"
+                          >
+                            Record payment
+                          </button>
+                        ) : '—'}
+                      </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -556,187 +611,18 @@ export default function RetailerLedger() {
         )}
       </div>
 
-      {/* Update EMI Payment Modal */}
-      {payingPlan && (
-        <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handleRecordEmiPayment} className="bg-white rounded-xl max-w-md w-full p-5 shadow-2xl border border-[#EAECEF] space-y-3.5">
-            <div className="flex items-center justify-between pb-2.5 border-b border-[#F0F1F4]">
-              <div>
-                <h3 className="font-semibold text-[#111827] text-sm">Update EMI Payment — {payingPlan.billNo}</h3>
-                <p className="text-[11px] text-[#6B7280] tabular-nums">
-                  Current Remaining: ₹{Number(payingPlan.remainingAmount || 0).toFixed(2)}
-                </p>
-              </div>
-              <button type="button" onClick={() => setPayingPlan(null)} className="text-[#9CA3AF] hover:text-[#111827]">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {activePlans.length > 1 && (
-                <div>
-                  <label className="block text-xs font-medium text-[#374151] mb-1">Apply Payment To Bill / Plan</label>
-                  <select
-                    value={payingPlan._id}
-                    onChange={(e) => {
-                      const nextPlan = activePlans.find((p) => p._id === e.target.value);
-                      if (nextPlan) openPayModal(nextPlan);
-                    }}
-                    className="input-saas w-full text-xs font-semibold"
-                  >
-                    {activePlans.map((p, i) => (
-                      <option key={p._id} value={p._id}>
-                        {p.billNo} — Remaining ₹{Number(p.remainingAmount || 0).toFixed(2)} {i === 0 ? '(Oldest)' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const instAmt = Math.min(payingPlan.remainingAmount, payingPlan.installmentAmount || payingPlan.remainingAmount);
-                    setPayForm((f) => ({
-                      ...f,
-                      amount: String(instAmt),
-                      status: instAmt >= payingPlan.remainingAmount ? 'Completed' : 'Paid'
-                    }));
-                  }}
-                  className="px-2 py-1.5 rounded-md border border-[#E5E7EB] bg-[#F7F8FA] hover:bg-[#EEF3FF] text-[11px] font-semibold text-[#18202F]"
-                >
-                  Pay installment
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayForm((f) => ({
-                      ...f,
-                      amount: String(payingPlan.remainingAmount),
-                      status: 'Completed'
-                    }));
-                  }}
-                  className="px-2 py-1.5 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[11px] font-semibold text-[#0F7B4F]"
-                >
-                  Pay full balance
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayForm((f) => ({
-                      ...f,
-                      amount: '',
-                      status: 'Partial'
-                    }));
-                  }}
-                  className="px-2 py-1.5 rounded-md border border-[#E5E7EB] bg-white hover:bg-[#F3F4F6] text-[11px] font-semibold text-[#5B6474]"
-                >
-                  Other amount
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[#374151] mb-1">Payment Amount (₹) *</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="1"
-                    max={payingPlan.remainingAmount}
-                    required
-                    value={payForm.amount}
-                    onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
-                    className="input-saas w-full font-semibold tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#374151] mb-1">Payment Mode</label>
-                  <select
-                    value={payForm.mode}
-                    onChange={(e) => setPayForm({ ...payForm, mode: e.target.value })}
-                    className="input-saas w-full"
-                  >
-                    <option value="Cash">Cash</option>
-                    <option value="UPI">UPI / QR</option>
-                    <option value="Card">Card</option>
-                    <option value="Bank Transfer">Bank Transfer</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[#374151] mb-1 flex items-center gap-1">
-                  <UserCheck className="w-3.5 h-3.5 text-[#5B5CE6]" />
-                  <span>Collected By (User Name) *</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={payForm.collectedBy}
-                  onChange={(e) => setPayForm({ ...payForm, collectedBy: e.target.value })}
-                  placeholder="Enter staff / owner name"
-                  className="input-saas w-full"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[#374151] mb-1 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-[#5B5CE6]" />
-                    <span>Date &amp; Time *</span>
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={payForm.paidAt}
-                    onChange={(e) => setPayForm({ ...payForm, paidAt: e.target.value })}
-                    className="input-saas w-full text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#374151] mb-1">Related Status</label>
-                  <select
-                    value={payForm.status}
-                    onChange={(e) => setPayForm({ ...payForm, status: e.target.value })}
-                    className="input-saas w-full"
-                  >
-                    <option value="Paid">Paid</option>
-                    <option value="Partial">Partial</option>
-                    <option value="Completed">Completed</option>
-                    <option value="Overdue">Overdue</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-[#F5F6F8] border border-[#EAECEF] flex items-center justify-between text-xs tabular-nums">
-                <span className="text-[#6B7280] font-medium">Remaining Amount After Update:</span>
-                <span className="font-semibold text-[#111827]">₹{previewRemaining.toFixed(2)}</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[#374151] mb-1">Note (Optional)</label>
-                <input
-                  type="text"
-                  value={payForm.note}
-                  onChange={(e) => setPayForm({ ...payForm, note: e.target.value })}
-                  placeholder="Reference / remarks"
-                  className="input-saas w-full"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end gap-2">
-              <button type="button" onClick={() => setPayingPlan(null)} className="btn-secondary">
-                Cancel
-              </button>
-              <button type="submit" disabled={savingPayment} className="btn-primary">
-                {savingPayment ? 'Updating...' : 'Save Payment History'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <PartyPaymentDialog
+        isOpen={payDialogOpen}
+        onClose={() => setPayDialogOpen(false)}
+        type="emi"
+        party={ledgerData.retailer}
+        emiPlans={activePlans}
+        initialPlanId={selectedPlanId}
+        onSuccess={() => {
+          fetchLedger();
+          window.dispatchEvent(new Event('retailer-dues-updated'));
+        }}
+      />
     </div>
   );
 }

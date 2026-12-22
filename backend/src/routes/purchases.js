@@ -1,6 +1,8 @@
 import express from 'express';
 import { getTenantDb } from '../config/tenantConnectionManager.js';
 import { protect } from '../middleware/auth.js';
+import { withIdempotency } from '../utils/idempotency.js';
+import { parseIstDateInput } from '../utils/istDate.js';
 
 const router = express.Router();
 
@@ -41,84 +43,93 @@ router.get('/', protect, async (req, res) => {
 
 router.post('/', protect, async (req, res) => {
   try {
-    const {
-      supplierId,
-      supplierBillNo,
-      invoiceNumber,
-      purchaseDate,
-      date,
-      items,
-      paidNow,
-      paidAmount,
-      updateItemRates = true,
-      notes
-    } = req.body;
-
-    if (!supplierId || !items || !items.length) {
-      return res.status(400).json({ message: 'Supplier and at least 1 item are required' });
-    }
-
     const models = getTenantDb(req.customerCode);
-    const supplier = await models.Supplier.findById(supplierId);
-    if (!supplier) return res.status(404).json({ message: 'Supplier not found' });
+    return await withIdempotency(models, req, res, 'purchase_create', async () => {
+      const {
+        supplierId,
+        supplierBillNo,
+        invoiceNumber,
+        purchaseDate,
+        date,
+        items,
+        paidNow,
+        paidAmount,
+        paymentMode = 'CASH',
+        updateItemRates = true,
+        notes
+      } = req.body;
 
-    let totalAmount = 0;
-    const processedItems = items.map(item => {
-      const qty = parseFloat(item.qty ?? item.quantity) || 0;
-      const costRate = parseFloat(item.costRate ?? item.costPrice) || 0;
-      const sellRate = parseFloat(item.sellRate ?? item.sellPrice) || 0;
-      const amt = item.total !== undefined ? (parseFloat(item.total) || qty * costRate) : (qty * costRate);
-      totalAmount += amt;
-      return {
-        itemId: item.itemId || null,
-        name: item.name || item.itemName || 'Item',
-        qty,
-        unit: item.unit || 'pcs',
-        costRate,
-        sellRate,
-        amount: amt
-      };
-    });
-
-    const paid = parseFloat(paidNow ?? paidAmount) || 0;
-    const balanceDue = Math.max(0, totalAmount - paid);
-
-    const { purchaseNo, autoGen } = await computeNextPurchaseNo(models);
-
-    const parsedDate = (purchaseDate || date) ? new Date(purchaseDate || date) : new Date();
-    const rawBillNo = (supplierBillNo ?? invoiceNumber ?? '').trim();
-    const effectiveBillNo = rawBillNo || (autoGen ? purchaseNo : '');
-
-    const purchase = await models.Purchase.create({
-      purchaseNo,
-      supplierId: supplier._id,
-      supplierName: supplier.name,
-      supplierBillNo: effectiveBillNo,
-      date: isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
-      items: processedItems,
-      totalAmount,
-      paidAmount: paid,
-      balanceDue,
-      notes: notes || ''
-    });
-
-    for (const item of processedItems) {
-      const updateData = { $inc: { currentStock: item.qty } };
-      if (updateItemRates) {
-        updateData.$set = { purchasePrice: item.costRate };
-        if (item.sellRate > 0) updateData.$set.sellingPrice = item.sellRate;
+      if (!supplierId || !items || !items.length) {
+        return res.status(400).json({ message: 'Supplier and at least 1 item are required' });
       }
-      if (item.itemId) {
-        await models.Item.findByIdAndUpdate(item.itemId, updateData);
+
+      const supplier = await models.Supplier.findById(supplierId);
+      if (!supplier) return res.status(404).json({ message: 'Supplier not found' });
+
+      let totalAmount = 0;
+      const processedItems = items.map(item => {
+        const qty = parseFloat(item.qty ?? item.quantity) || 0;
+        const costRate = parseFloat(item.costRate ?? item.costPrice) || 0;
+        const sellRate = parseFloat(item.sellRate ?? item.sellPrice) || 0;
+        const amt = item.total !== undefined ? (parseFloat(item.total) || qty * costRate) : (qty * costRate);
+        totalAmount += amt;
+        return {
+          itemId: item.itemId || null,
+          name: item.name || item.itemName || 'Item',
+          qty,
+          unit: item.unit || 'pcs',
+          costRate,
+          sellRate,
+          amount: amt
+        };
+      });
+
+      const normalizedMode = ['CASH', 'UPI', 'CREDIT'].includes(String(paymentMode).toUpperCase())
+        ? String(paymentMode).toUpperCase()
+        : 'CASH';
+      const paid = normalizedMode === 'CREDIT'
+        ? 0
+        : Math.min(totalAmount, Math.max(0, parseFloat(paidNow ?? paidAmount) || 0));
+      const balanceDue = Math.max(0, Math.round((totalAmount - paid) * 100) / 100);
+
+      const { purchaseNo, autoGen } = await computeNextPurchaseNo(models);
+
+      const parsedDate = (purchaseDate || date) ? parseIstDateInput(purchaseDate || date) : new Date();
+      const rawBillNo = (supplierBillNo ?? invoiceNumber ?? '').trim();
+      const effectiveBillNo = rawBillNo || (autoGen ? purchaseNo : '');
+
+      const purchase = await models.Purchase.create({
+        purchaseNo,
+        supplierId: supplier._id,
+        supplierName: supplier.name,
+        supplierBillNo: effectiveBillNo,
+        date: isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
+        items: processedItems,
+        totalAmount,
+        paidAmount: paid,
+        paymentMode: normalizedMode,
+        balanceDue,
+        notes: notes || ''
+      });
+
+      for (const item of processedItems) {
+        const updateData = { $inc: { currentStock: item.qty } };
+        if (updateItemRates) {
+          updateData.$set = { purchasePrice: item.costRate };
+          if (item.sellRate > 0) updateData.$set.sellingPrice = item.sellRate;
+        }
+        if (item.itemId) {
+          await models.Item.findByIdAndUpdate(item.itemId, updateData);
+        }
       }
-    }
 
-    if (balanceDue > 0) {
-      supplier.balanceDue = (supplier.balanceDue || 0) + balanceDue;
-      await supplier.save();
-    }
+      if (balanceDue > 0) {
+        supplier.balanceDue = (supplier.balanceDue || 0) + balanceDue;
+        await supplier.save();
+      }
 
-    res.status(201).json(purchase);
+      return res.status(201).json(purchase);
+    });
   } catch (error) {
     res.status(500).json({ message: 'Error creating purchase', error: error.message });
   }

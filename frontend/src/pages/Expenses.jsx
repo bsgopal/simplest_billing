@@ -19,6 +19,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import FilterBar from '../components/FilterBar';
+import AppDialog from '../components/AppDialog';
+import { generateIdempotencyKey } from '../utils/idempotency';
 
 const PAGE_SIZE = 25;
 
@@ -192,6 +194,8 @@ export default function Expenses() {
         amount: numAmt,
         mode,
         date: expDate
+      }, {
+        headers: { 'X-Idempotency-Key': generateIdempotencyKey('expense') }
       });
       toast.success('Expense added');
       const createdId = res.data?._id;
@@ -574,78 +578,93 @@ export default function Expenses() {
       </div>
 
       {/* Add Expense Side Panel */}
-      {panelOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div className="fixed inset-0 bg-black/45" onClick={() => setPanelOpen(false)} />
-          <form onSubmit={(e) => handleSaveExpense(e, false)} noValidate className="relative z-10 w-full md:max-w-md h-[100dvh] bg-white dark:bg-[#131C31] border-l border-[#E5E7EB] flex flex-col shadow-2xl">
-            <div className="px-4 py-3 border-b border-[#E5E7EB] flex items-center justify-between">
-              <h3 className="text-[15px] font-semibold">Add Expense</h3>
-              <button type="button" onClick={() => setPanelOpen(false)} className="p-1.5 text-[#5B6474]"><X className="w-4 h-4" /></button>
+      <AppDialog
+        isOpen={panelOpen}
+        onClose={() => !saving && setPanelOpen(false)}
+        size="md"
+        title="Add Expense"
+        isDirty={Boolean(category.trim() || amount || description.trim()) && !saving}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setPanelOpen(false)}
+              disabled={saving}
+              className="h-[38px] px-3.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] text-[13px] font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={(e) => handleSaveExpense(e, true)}
+              disabled={saving}
+              className="h-[38px] px-3.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] text-[12px] font-semibold"
+            >
+              Save &amp; add another
+            </button>
+            <button
+              type="submit"
+              form="add-expense-form"
+              disabled={saving}
+              className="h-[38px] px-4 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white text-[13px] font-semibold"
+            >
+              {saving ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        }
+      >
+        <form id="add-expense-form" onSubmit={(e) => handleSaveExpense(e, false)} noValidate className="space-y-3">
+          {expDate !== todayStr && (
+            <div className="p-2 rounded-[6px] bg-[#EEF3FF] border border-[#C7D7FE] text-[#2454D6] text-[12px] font-medium">
+              Logging expense for {expDate} (not today)
             </div>
+          )}
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {expDate !== todayStr && (
-                <div className="p-2 rounded-[6px] bg-[#EEF3FF] border border-[#C7D7FE] text-[#2454D6] text-[12px] font-medium">
-                  Logging expense for {expDate} (not today)
-                </div>
-              )}
-
-              {duplicateWarning && (
-                <div className="p-2 rounded-[6px] bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-[12px] flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>An expense with the same date, category, and amount already exists.</span>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-[12px] font-semibold mb-1">Date *</label>
-                <input type="date" max={todayStr} value={expDate} onChange={(e) => { setExpDate(e.target.value); setFormErrors((p) => ({ ...p, date: '' })); }} className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-                {formErrors.date && <p className="text-[11px] text-[#C42B2B] mt-1">{formErrors.date}</p>}
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-semibold mb-1">Category *</label>
-                <input ref={categoryInputRef} type="text" list="expense-cats" value={category} onChange={(e) => { setCategory(e.target.value); setFormErrors((p) => ({ ...p, category: '' })); }} placeholder="e.g. Tea, Electricity, Transport" className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-                <datalist id="expense-cats">
-                  {categoriesList.map((c, idx) => <option key={idx} value={c} />)}
-                </datalist>
-                {formErrors.category && <p className="text-[11px] text-[#C42B2B] mt-1">{formErrors.category}</p>}
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-semibold mb-1">Amount (₹) *</label>
-                <input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => { setAmount(e.target.value); setFormErrors((p) => ({ ...p, amount: '' })); }} placeholder="0.00" className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[14px] font-semibold tabular-nums" />
-                {formErrors.amount && <p className="text-[11px] text-[#C42B2B] mt-1">{formErrors.amount}</p>}
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-semibold mb-1">Payment Mode</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {['Cash', 'UPI', 'Bank'].map((m) => (
-                    <button key={m} type="button" onClick={() => setMode(m)} className={`h-[36px] rounded-[6px] border text-[12px] font-semibold transition ${mode === m ? 'bg-[#2454D6] border-[#2454D6] text-white' : 'bg-white border-[#E5E7EB]'}`}>
-                      {m}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-semibold mb-1">Description</label>
-                <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional notes..." className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-              </div>
+          {duplicateWarning && (
+            <div className="p-2 rounded-[6px] bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-[12px] flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>An expense with the same date, category, and amount already exists.</span>
             </div>
+          )}
 
-            <div className="p-3 border-t border-[#E5E7EB] flex items-center justify-end gap-2">
-              <button type="button" onClick={(e) => handleSaveExpense(e, true)} disabled={saving} className="h-[38px] px-3.5 rounded-[6px] border border-[#E5E7EB] text-[12px] font-semibold">
-                Save &amp; add another
-              </button>
-              <button type="submit" disabled={saving} className="h-[38px] px-4 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white text-[13px] font-semibold">
-                {saving ? 'Saving...' : 'Save'}
-              </button>
+          <div>
+            <label className="block text-[12px] font-semibold mb-1">Date *</label>
+            <input type="date" max={todayStr} value={expDate} onChange={(e) => { setExpDate(e.target.value); setFormErrors((p) => ({ ...p, date: '' })); }} className="w-full h-[38px] px-3 border border-[#E5E7EB] dark:border-[#25324D] bg-white dark:bg-[#0F1626] rounded-[6px] text-[13px]" />
+            {formErrors.date && <p className="text-[11px] text-[#C42B2B] mt-1">{formErrors.date}</p>}
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-semibold mb-1">Category *</label>
+            <input ref={categoryInputRef} type="text" list="expense-cats" value={category} onChange={(e) => { setCategory(e.target.value); setFormErrors((p) => ({ ...p, category: '' })); }} placeholder="e.g. Tea, Electricity, Transport" className="w-full h-[38px] px-3 border border-[#E5E7EB] dark:border-[#25324D] bg-white dark:bg-[#0F1626] rounded-[6px] text-[13px]" />
+            <datalist id="expense-cats">
+              {categoriesList.map((c, idx) => <option key={idx} value={c} />)}
+            </datalist>
+            {formErrors.category && <p className="text-[11px] text-[#C42B2B] mt-1">{formErrors.category}</p>}
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-semibold mb-1">Amount (₹) *</label>
+            <input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => { setAmount(e.target.value); setFormErrors((p) => ({ ...p, amount: '' })); }} placeholder="0.00" className="w-full h-[38px] px-3 border border-[#E5E7EB] dark:border-[#25324D] bg-white dark:bg-[#0F1626] rounded-[6px] text-[14px] font-semibold tabular-nums" />
+            {formErrors.amount && <p className="text-[11px] text-[#C42B2B] mt-1">{formErrors.amount}</p>}
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-semibold mb-1">Payment Mode</label>
+            <div className="grid grid-cols-3 gap-2">
+              {['Cash', 'UPI', 'Bank'].map((m) => (
+                <button key={m} type="button" onClick={() => setMode(m)} className={`h-[36px] rounded-[6px] border text-[12px] font-semibold transition ${mode === m ? 'bg-[#2454D6] border-[#2454D6] text-white' : 'bg-white dark:bg-[#0F1626] border-[#E5E7EB] dark:border-[#25324D]'}`}>
+                  {m}
+                </button>
+              ))}
             </div>
-          </form>
-        </div>
-      )}
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-semibold mb-1">Description</label>
+            <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional notes..." className="w-full h-[38px] px-3 border border-[#E5E7EB] dark:border-[#25324D] bg-white dark:bg-[#0F1626] rounded-[6px] text-[13px]" />
+          </div>
+        </form>
+      </AppDialog>
     </div>
   );
 }

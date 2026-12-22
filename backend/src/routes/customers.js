@@ -1,6 +1,8 @@
-﻿import express from 'express';
+import express from 'express';
 import { getTenantDb } from '../config/tenantConnectionManager.js';
 import { protect } from '../middleware/auth.js';
+import { withIdempotency } from '../utils/idempotency.js';
+import { parseIstDateInput, isFutureIstDate } from '../utils/istDate.js';
 
 const router = express.Router();
 
@@ -87,35 +89,50 @@ router.get('/:id/ledger', protect, async (req, res) => {
 
 router.post('/:id/receive-payment', protect, async (req, res) => {
   try {
-    const { amount, mode = 'Cash', date = new Date(), note } = req.body;
-    const payAmount = parseFloat(amount);
-    if (!payAmount || payAmount <= 0) {
-      return res.status(400).json({ message: 'Enter a valid payment amount' });
-    }
-
     const models = getTenantDb(req.customerCode);
-    const customer = await models.Customer.findById(req.params.id);
-    if (!customer) return res.status(404).json({ message: 'Customer not found' });
+    return await withIdempotency(models, req, res, `customer_pay:${req.params.id}`, async () => {
+      const { amount, mode = 'Cash', date, note } = req.body;
+      const payAmount = parseFloat(amount);
+      if (!payAmount || payAmount <= 0) {
+        return res.status(400).json({ message: 'Enter a valid payment amount' });
+      }
 
-    const newBalance = Math.max(0, (customer.balanceDue || 0) - payAmount);
-    await models.Customer.findByIdAndUpdate(customer._id, { balanceDue: newBalance });
+      const customer = await models.Customer.findById(req.params.id);
+      if (!customer) return res.status(404).json({ message: 'Customer not found' });
 
-    const entry = await models.CustomerLedger.create({
-      customerId: customer._id,
-      date: new Date(date),
-      type: 'Payment',
-      particulars: `Payment Received (${mode})`,
-      debit: 0,
-      credit: payAmount,
-      balance: newBalance,
-      mode,
-      note: note || ''
-    });
+      const currentDue = Math.max(0, parseFloat(customer.balanceDue) || 0);
+      if (payAmount > currentDue + 0.01) {
+        return res.status(400).json({
+          message: `Payment cannot exceed outstanding balance (₹${currentDue.toFixed(2)})`
+        });
+      }
 
-    res.json({
-      message: `Payment of ₹${payAmount} recorded successfully`,
-      balanceDue: newBalance,
-      entry
+      const paymentDate = date ? parseIstDateInput(date) : new Date();
+      if (isFutureIstDate(paymentDate)) {
+        return res.status(400).json({ message: 'Payment date cannot be in the future' });
+      }
+
+      const actualPay = Math.min(payAmount, currentDue);
+      const newBalance = Math.max(0, Math.round((currentDue - actualPay) * 100) / 100);
+      await models.Customer.findByIdAndUpdate(customer._id, { balanceDue: newBalance });
+
+      const entry = await models.CustomerLedger.create({
+        customerId: customer._id,
+        date: paymentDate,
+        type: 'Payment',
+        particulars: `Payment Received (${mode})`,
+        debit: 0,
+        credit: actualPay,
+        balance: newBalance,
+        mode,
+        note: note || ''
+      });
+
+      return res.json({
+        message: `Payment of ₹${actualPay} recorded successfully`,
+        balanceDue: newBalance,
+        entry
+      });
     });
   } catch (error) {
     res.status(500).json({ message: 'Error processing payment', error: error.message });

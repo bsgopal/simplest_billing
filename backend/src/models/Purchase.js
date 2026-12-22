@@ -19,6 +19,7 @@ const purchaseSchema = new mongoose.Schema({
   items: [purchaseItemSchema],
   totalAmount: { type: Number, required: true },
   paidAmount: { type: Number, default: 0 },
+  paymentMode: { type: String, enum: ['CASH', 'UPI', 'CREDIT'], default: 'CASH' },
   balanceDue: { type: Number, default: 0 },
   notes: { type: String, default: '' }
 }, { timestamps: true });

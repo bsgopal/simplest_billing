@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import TableWorkspace, { NoMatchingRecords } from '../components/TableWorkspace';
 import FilterBar from '../components/FilterBar';
+import SupplierFormModal from '../components/SupplierFormModal';
+import PartyPaymentDialog from '../components/PartyPaymentDialog';
 
 const PAGE_SIZE = 25;
 
@@ -28,20 +30,6 @@ export default function Suppliers() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showPayModal, setShowPayModal] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState(null);
-
-  const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    companyName: '',
-    gstin: '',
-    address: '',
-    openingBalance: 0
-  });
-
-  const [payAmount, setPayAmount] = useState('');
-  const [payMode, setPayMode] = useState('CASH');
-  const [payNotes, setPayNotes] = useState('');
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setSearch('');
@@ -280,7 +268,7 @@ export default function Suppliers() {
               </tr>
             ) : (
               paginated.map((s) => {
-                const bal = Number(s.currentBalance ?? s.balanceDue ?? 0);
+                const bal = Number(s.balanceDue ?? 0);
                 return (
                   <tr key={s._id} className="hover:bg-[#F7F8FA] dark:hover:bg-[#1B2742]">
                     <td className="px-4 py-2.5 font-medium">{s.name}</td>
@@ -311,76 +299,23 @@ export default function Suppliers() {
         </table>
       </TableWorkspace>
 
-      {/* Add Supplier Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handleSaveSupplier} className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] rounded-[8px] w-full max-w-md p-5 shadow-2xl space-y-3">
-            <div className="flex justify-between items-center border-b border-[#E5E7EB] pb-2">
-              <h3 className="text-[15px] font-semibold flex items-center gap-2"><Truck className="w-4 h-4 text-[#2454D6]" />Add New Supplier</h3>
-              <button type="button" onClick={() => setShowAddModal(false)}><X className="w-4 h-4 text-[#5B6474]" /></button>
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold mb-1">Supplier Name *</label>
-              <input type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" autoFocus />
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[12px] font-semibold mb-1">Company</label>
-                <input type="text" value={formData.companyName} onChange={(e) => setFormData({ ...formData, companyName: e.target.value })} className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-              </div>
-              <div>
-                <label className="block text-[12px] font-semibold mb-1">Phone</label>
-                <input type="tel" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[12px] font-semibold mb-1">GSTIN</label>
-                <input type="text" value={formData.gstin} onChange={(e) => setFormData({ ...formData, gstin: e.target.value.toUpperCase() })} className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px] font-mono" />
-              </div>
-              <div>
-                <label className="block text-[12px] font-semibold mb-1">Opening Payable (₹)</label>
-                <input type="number" min="0" value={formData.openingBalance} onChange={(e) => setFormData({ ...formData, openingBalance: e.target.value })} className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowAddModal(false)} className="h-[38px] px-4 rounded-[6px] border border-[#E5E7EB] text-[13px]">Cancel</button>
-              <button type="submit" disabled={saving} className="h-[38px] px-4 rounded-[6px] bg-[#2454D6] text-white text-[13px] font-semibold">{saving ? 'Saving...' : 'Save Supplier'}</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <SupplierFormModal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        existingSuppliers={suppliers}
+        onSaved={fetchSuppliers}
+      />
 
-      {/* Pay Supplier Modal */}
-      {showPayModal && selectedSupplier && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handlePaySupplier} className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] rounded-[8px] w-full max-w-sm p-5 shadow-2xl space-y-3">
-            <div className="flex justify-between items-center border-b border-[#E5E7EB] pb-2">
-              <h3 className="text-[15px] font-semibold">Pay {selectedSupplier.name}</h3>
-              <button type="button" onClick={() => setShowPayModal(false)}><X className="w-4 h-4 text-[#5B6474]" /></button>
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold mb-1">Amount (₹) *</label>
-              <input type="number" min="0.01" step="0.01" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[14px] font-semibold tabular-nums" autoFocus />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {['CASH', 'UPI'].map((m) => (
-                <button key={m} type="button" onClick={() => setPayMode(m)} className={`h-[34px] rounded-[6px] border text-[12px] font-semibold ${payMode === m ? 'bg-[#2454D6] border-[#2454D6] text-white' : 'border-[#E5E7EB]'}`}>
-                  {m}
-                </button>
-              ))}
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold mb-1">Notes</label>
-              <input type="text" value={payNotes} onChange={(e) => setPayNotes(e.target.value)} className="w-full h-[36px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-            </div>
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setShowPayModal(false)} className="h-[38px] px-4 rounded-[6px] border border-[#E5E7EB] text-[13px]">Cancel</button>
-              <button type="submit" disabled={saving} className="h-[38px] px-4 rounded-[6px] bg-[#2454D6] text-white text-[13px] font-semibold inline-flex items-center gap-1"><Check className="w-4 h-4" />{saving ? 'Saving...' : 'Pay'}</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <PartyPaymentDialog
+        isOpen={showPayModal && Boolean(selectedSupplier)}
+        onClose={() => {
+          setShowPayModal(false);
+          setSelectedSupplier(null);
+        }}
+        type="supplier"
+        party={selectedSupplier}
+        onSuccess={fetchSuppliers}
+      />
     </>
   );
 }

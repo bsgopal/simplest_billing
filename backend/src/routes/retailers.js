@@ -1,6 +1,8 @@
 import express from 'express';
 import { getTenantDb } from '../config/tenantConnectionManager.js';
 import { protect } from '../middleware/auth.js';
+import { withIdempotency } from '../utils/idempotency.js';
+import { parseIstDateInput, isFutureIstDate, getIstDayRange } from '../utils/istDate.js';
 
 const router = express.Router();
 
@@ -161,124 +163,135 @@ router.get('/:id/ledger', protect, async (req, res) => {
 // Record / update an EMI payment with full audit history (user name, date/time, remaining amount, status)
 router.post('/emi/:planId/pay', protect, async (req, res) => {
   try {
-    const {
-      amount,
-      mode = 'Cash',
-      paidAt,
-      collectedBy,
-      status: requestedStatus,
-      note = ''
-    } = req.body;
-
-    const payAmount = parseFloat(amount);
-    if (!payAmount || payAmount <= 0) {
-      return res.status(400).json({ message: 'Enter a valid payment amount' });
-    }
-
     const models = getTenantDb(req.customerCode);
-    const plan = await models.RetailerEmiPlan.findById(req.params.planId);
-    if (!plan) return res.status(404).json({ message: 'EMI plan not found' });
-    if (plan.status === 'Completed' || plan.status === 'Cancelled' || plan.remainingAmount <= 0) {
-      return res.status(400).json({ message: 'This EMI plan has no remaining balance' });
-    }
-    if (payAmount > plan.remainingAmount + 0.01) {
-      return res.status(400).json({ message: `Payment cannot exceed remaining balance (₹${plan.remainingAmount.toFixed(2)})` });
-    }
+    return await withIdempotency(models, req, res, `emi_pay:${req.params.planId}`, async () => {
+      const {
+        amount,
+        mode = 'Cash',
+        paidAt,
+        note = ''
+      } = req.body;
 
-    const retailer = await models.Retailer.findById(plan.retailerId);
-    if (!retailer) return res.status(404).json({ message: 'Retailer not found' });
+      const payAmount = parseFloat(amount);
+      if (!payAmount || payAmount <= 0) {
+        return res.status(400).json({ message: 'Enter a valid payment amount' });
+      }
 
-    const paymentDate = paidAt ? new Date(paidAt) : new Date();
-    const collectorName = (collectedBy && collectedBy.trim()) || req.user?.name || 'Owner';
+      const plan = await models.RetailerEmiPlan.findById(req.params.planId);
+      if (!plan) return res.status(404).json({ message: 'EMI plan not found' });
+      if (plan.status === 'Completed' || plan.status === 'Cancelled' || plan.remainingAmount <= 0) {
+        return res.status(400).json({ message: 'This EMI plan has no remaining balance' });
+      }
+      if (payAmount > plan.remainingAmount + 0.01) {
+        return res.status(400).json({ message: `Payment cannot exceed remaining balance (₹${plan.remainingAmount.toFixed(2)})` });
+      }
 
-    const actualPay = Math.min(payAmount, plan.remainingAmount);
-    const newRemaining = Math.max(0, Math.round((plan.remainingAmount - actualPay) * 100) / 100);
-    const newPaidAmount = Math.round(((plan.paidAmount || 0) + actualPay) * 100) / 100;
+      const retailer = await models.Retailer.findById(plan.retailerId);
+      if (!retailer) return res.status(404).json({ message: 'Retailer not found' });
 
-    // Allocate payment across pending installments sequentially
-    let toAllocate = actualPay;
-    let paidInstallmentsCount = 0;
-    let nextUnpaidDueDate = null;
+      const paymentDate = paidAt ? parseIstDateInput(paidAt) : new Date();
+      if (isFutureIstDate(paymentDate)) {
+        return res.status(400).json({ message: 'Payment date cannot be in the future' });
+      }
 
-    if (Array.isArray(plan.installments) && plan.installments.length > 0) {
-      for (const inst of plan.installments) {
-        const instRemaining = Math.max(0, inst.amount - (inst.paidAmount || 0));
-        if (toAllocate > 0 && instRemaining > 0) {
-          const applied = Math.min(toAllocate, instRemaining);
-          inst.paidAmount = Math.round(((inst.paidAmount || 0) + applied) * 100) / 100;
-          toAllocate = Math.round((toAllocate - applied) * 100) / 100;
-          if (inst.paidAmount >= inst.amount - 0.01) {
+      // Always take collector from logged-in user on the server
+      const collectorName = req.user?.name || 'Owner';
+
+      const actualPay = Math.min(payAmount, plan.remainingAmount);
+      const newRemaining = Math.max(0, Math.round((plan.remainingAmount - actualPay) * 100) / 100);
+      const newPaidAmount = Math.round(((plan.paidAmount || 0) + actualPay) * 100) / 100;
+
+      // Allocate payment across pending installments sequentially
+      let toAllocate = actualPay;
+      let paidInstallmentsCount = 0;
+      let nextUnpaidDueDate = null;
+      const { start: todayStart } = getIstDayRange();
+      let hasOverdueInstallment = false;
+
+      if (Array.isArray(plan.installments) && plan.installments.length > 0) {
+        for (const inst of plan.installments) {
+          const instRemaining = Math.max(0, inst.amount - (inst.paidAmount || 0));
+          if (toAllocate > 0 && instRemaining > 0) {
+            const applied = Math.min(toAllocate, instRemaining);
+            inst.paidAmount = Math.round(((inst.paidAmount || 0) + applied) * 100) / 100;
+            toAllocate = Math.round((toAllocate - applied) * 100) / 100;
+            if (inst.paidAmount >= inst.amount - 0.01) {
+              inst.status = 'Paid';
+              inst.paidAt = paymentDate;
+            } else {
+              inst.status = 'Partial';
+            }
+          }
+          if (inst.status === 'Paid') {
+            paidInstallmentsCount += 1;
+          } else if (newRemaining <= 0.01) {
             inst.status = 'Paid';
             inst.paidAt = paymentDate;
+            paidInstallmentsCount += 1;
           } else {
-            inst.status = 'Partial';
+            if (!nextUnpaidDueDate) {
+              nextUnpaidDueDate = inst.dueDate;
+            }
+            if (inst.dueDate && new Date(inst.dueDate) < todayStart) {
+              hasOverdueInstallment = true;
+            }
           }
         }
-        if (inst.status === 'Paid') {
-          paidInstallmentsCount += 1;
-        } else if (newRemaining <= 0.01) {
-          inst.status = 'Paid';
-          inst.paidAt = paymentDate;
-          paidInstallmentsCount += 1;
-        } else if (!nextUnpaidDueDate) {
-          nextUnpaidDueDate = inst.dueDate;
-        }
       }
-    }
 
-    const derivedStatus = newRemaining <= 0.01
-      ? 'Completed'
-      : (requestedStatus && ['Active', 'Partial', 'Due Soon', 'Overdue', 'Completed'].includes(requestedStatus)
-          ? requestedStatus
-          : 'Partial');
+      // Calculate status automatically on server
+      const derivedStatus = newRemaining <= 0.01
+        ? 'Completed'
+        : hasOverdueInstallment
+          ? 'Overdue'
+          : 'Partial';
 
-    const historyEntryStatus = newRemaining <= 0.01
-      ? 'Completed'
-      : (requestedStatus || 'Paid');
+      const historyEntryStatus = newRemaining <= 0.01 ? 'Completed' : 'Paid';
 
-    plan.paidAmount = newPaidAmount;
-    plan.remainingAmount = newRemaining <= 0.01 ? 0 : newRemaining;
-    plan.paidInstallments = paidInstallmentsCount;
-    plan.nextDueDate = newRemaining <= 0.01 ? null : nextUnpaidDueDate;
-    plan.status = derivedStatus;
+      plan.paidAmount = newPaidAmount;
+      plan.remainingAmount = newRemaining <= 0.01 ? 0 : newRemaining;
+      plan.paidInstallments = paidInstallmentsCount;
+      plan.nextDueDate = newRemaining <= 0.01 ? null : nextUnpaidDueDate;
+      plan.status = derivedStatus;
 
-    plan.paymentHistory.push({
-      amount: actualPay,
-      remainingAmount: plan.remainingAmount,
-      collectedBy: collectorName,
-      paidAt: paymentDate,
-      mode,
-      status: historyEntryStatus,
-      note
-    });
+      plan.paymentHistory.push({
+        amount: actualPay,
+        remainingAmount: plan.remainingAmount,
+        collectedBy: collectorName,
+        paidAt: paymentDate,
+        mode,
+        status: historyEntryStatus,
+        note
+      });
 
-    await plan.save();
+      await plan.save();
 
-    const newRetailerBalance = Math.max(0, Math.round(((retailer.balanceDue || 0) - actualPay) * 100) / 100);
-    await models.Retailer.findByIdAndUpdate(retailer._id, { balanceDue: newRetailerBalance });
+      const newRetailerBalance = Math.max(0, Math.round(((retailer.balanceDue || 0) - actualPay) * 100) / 100);
+      await models.Retailer.findByIdAndUpdate(retailer._id, { balanceDue: newRetailerBalance });
 
-    const ledgerEntry = await models.RetailerLedger.create({
-      retailerId: retailer._id,
-      date: paymentDate,
-      type: 'EMI Payment',
-      billId: plan.billId,
-      billNo: plan.billNo,
-      emiPlanId: plan._id,
-      particulars: `EMI Payment - Bill ${plan.billNo} (${mode})`,
-      debit: 0,
-      credit: actualPay,
-      balance: newRetailerBalance,
-      mode,
-      collectedBy: collectorName,
-      status: historyEntryStatus,
-      note
-    });
+      const ledgerEntry = await models.RetailerLedger.create({
+        retailerId: retailer._id,
+        date: paymentDate,
+        type: 'EMI Payment',
+        billId: plan.billId,
+        billNo: plan.billNo,
+        emiPlanId: plan._id,
+        particulars: `EMI Payment - Bill ${plan.billNo} (${mode})`,
+        debit: 0,
+        credit: actualPay,
+        balance: newRetailerBalance,
+        mode,
+        collectedBy: collectorName,
+        status: historyEntryStatus,
+        note
+      });
 
-    res.json({
-      message: `EMI payment of ₹${actualPay.toFixed(2)} recorded`,
-      plan,
-      balanceDue: newRetailerBalance,
-      ledgerEntry
+      return res.json({
+        message: `EMI payment of ₹${actualPay.toFixed(2)} recorded`,
+        plan,
+        balanceDue: newRetailerBalance,
+        ledgerEntry
+      });
     });
   } catch (error) {
     res.status(500).json({ message: 'Error recording EMI payment', error: error.message });

@@ -25,6 +25,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import TransliterateInput from '../components/TransliterateInput';
 import CameraBarcodeScanner from '../components/CameraBarcodeScanner';
+import ProductFormModal from '../components/ProductFormModal';
+import MobileKeypadSheet from '../components/MobileKeypadSheet';
 
 function formatInr(val) {
   return new Intl.NumberFormat('en-IN', {
@@ -1324,151 +1326,28 @@ export default function StockInward() {
         title="Scan Product Barcode"
       />
 
-      {/* Create New Product Modal */}
-      {createModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form
-            onSubmit={handleCreateNewItem}
-            className="dash-dropdown bg-white dark:bg-[#131C31] rounded-[8px] max-w-md w-full p-5 border border-[#E2E6ED] dark:border-[#25324D] space-y-3"
-          >
-            <div className="flex items-center justify-between pb-2.5 border-b border-[#E2E6ED] dark:border-[#25324D]">
-              <h3 className="font-semibold dash-text-primary text-[15px]">Create new product</h3>
-              <button type="button" onClick={() => setCreateModalOpen(false)} className="dash-text-secondary">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <ProductFormModal
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        categories={categories}
+        units={units}
+        onSaved={() => {
+          fetchData();
+        }}
+      />
 
-            <div>
-              <label className="block text-[12px] font-medium dash-text-primary mb-1">Product name *</label>
-              <TransliterateInput
-                required
-                autoFocus
-                value={newItemForm.name}
-                onChange={(e) => setNewItemForm({ ...newItemForm, name: e.target.value })}
-                placeholder="Enter product name"
-                className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] dash-text-primary"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[12px] font-medium dash-text-primary mb-1">Category *</label>
-                <select
-                  required
-                  value={newItemForm.category}
-                  onChange={(e) => setNewItemForm({ ...newItemForm, category: e.target.value })}
-                  className="w-full h-[36px] px-2.5 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] dash-text-primary"
-                >
-                  <option value="">-- Select --</option>
-                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[12px] font-medium dash-text-primary mb-1">Unit *</label>
-                <select
-                  value={newItemForm.unit}
-                  onChange={(e) => setNewItemForm({ ...newItemForm, unit: e.target.value })}
-                  className="w-full h-[36px] px-2.5 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] dash-text-primary"
-                >
-                  {units.map((u) => {
-                    const uName = typeof u === 'string' ? u : u.name;
-                    return <option key={uName} value={uName}>{uName}</option>;
-                  })}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[12px] font-medium dash-text-primary mb-1">Cost price (₹)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={newItemForm.purchasePrice}
-                  onChange={(e) => setNewItemForm({ ...newItemForm, purchasePrice: e.target.value })}
-                  className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] dash-text-primary"
-                />
-              </div>
-              <div>
-                <label className="block text-[12px] font-medium dash-text-primary mb-1">Selling price (₹) *</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  value={newItemForm.sellingPrice}
-                  onChange={(e) => setNewItemForm({ ...newItemForm, sellingPrice: e.target.value })}
-                  className="w-full h-[36px] px-3 bg-[#F8FAFC] dark:bg-[#0F1626] border border-[#E2E6ED] dark:border-[#25324D] rounded-[6px] text-[13px] dash-text-primary"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setCreateModalOpen(false)}
-                className="dash-btn-flat h-[36px] px-4 rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] dash-text-primary text-[13px]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="dash-btn-flat h-[36px] px-4 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[13px] font-semibold"
-              >
-                {submitting ? 'Creating...' : 'Create product'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Mobile Numeric Keypad Sheet */}
-      {keypadTarget && (
-        <div className="md:hidden fixed inset-0 z-50 bg-black/50 flex flex-col justify-end">
-          <div className="dash-dropdown bg-white dark:bg-[#131C31] rounded-t-2xl p-4 space-y-3 border-t border-[#E2E6ED] dark:border-[#25324D]">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold dash-text-primary">{keypadTarget.label}</span>
-              <button type="button" onClick={() => setKeypadTarget(null)} className="p-1 dash-text-secondary">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-3 rounded-[8px] bg-[#F3F5F8] dark:bg-[#0F1626] text-right font-mono text-[22px] font-bold dash-text-primary tabular-nums">
-              {keypadTarget.value || '0'}
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => {
-                    setKeypadTarget((prev) => {
-                      if (!prev) return null;
-                      if (k === '⌫') return { ...prev, value: prev.value.slice(0, -1) };
-                      if (k === '.' && prev.value.includes('.')) return prev;
-                      return { ...prev, value: prev.value + k };
-                    });
-                  }}
-                  className="dash-btn-flat h-[44px] rounded-[6px] border border-[#E2E6ED] dark:border-[#25324D] bg-[#F8FAFC] dark:bg-[#1A2540] text-[16px] font-semibold dash-text-primary"
-                >
-                  {k}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                handleSheetRowChange(keypadTarget.itemId, keypadTarget.field, keypadTarget.value);
-                setKeypadTarget(null);
-              }}
-              className="dash-btn-flat w-full h-[44px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] text-white text-[14px] font-semibold"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
+      <MobileKeypadSheet
+        isOpen={Boolean(keypadTarget)}
+        title={keypadTarget?.label || 'Enter value'}
+        value={keypadTarget?.value || ''}
+        onChange={(val) => setKeypadTarget((prev) => (prev ? { ...prev, value: val } : null))}
+        onDone={() => {
+          if (keypadTarget) {
+            handleSheetRowChange(keypadTarget.itemId, keypadTarget.field, keypadTarget.value);
+          }
+        }}
+        onClose={() => setKeypadTarget(null)}
+      />
     </MotionConfig>
   );
 }

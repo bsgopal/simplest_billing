@@ -6,6 +6,7 @@ import { useBilling } from '../context/BillingContext';
 import logoImg from '../assets/logo.png';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
+import AppDialog from './AppDialog';
 import {
   LogOut,
   PauseCircle,
@@ -599,43 +600,37 @@ export default function Header({ sidebarCollapsed = false, onOpenMobileDrawer })
       </header>
 
       {/* Held Bills Modal */}
-      {showHeldModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="dash-dropdown bg-white dark:bg-[#131C31] rounded-[8px] max-w-md w-full p-5 border border-[#E5E7EB] dark:border-[#25324D]">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
-              <h3 className="font-semibold text-sm flex items-center gap-2">
-                <PauseCircle className="w-4 h-4 text-[#2454D6]" />
-                Held Bills ({heldBills.length})
-              </h3>
-              <button type="button" onClick={() => setShowHeldModal(false)} className="text-[#5B6474] p-1">✕</button>
+      <AppDialog
+        isOpen={showHeldModal}
+        onClose={() => setShowHeldModal(false)}
+        size="md"
+        title={`Held Bills (${heldBills.length})`}
+      >
+        <div className="space-y-2">
+          {heldBills.map((b) => (
+            <div
+              key={b._id}
+              onClick={() => {
+                resumeHeldBill(b);
+                setShowHeldModal(false);
+                navigate('/billing');
+              }}
+              className="p-3 bg-[#F7F8FA] hover:bg-[#EEF3FF] border border-[#E5E7EB] rounded-[6px] flex items-center justify-between cursor-pointer"
+            >
+              <div>
+                <p className="font-medium text-[13px]">{b.customerName || 'Walk-in'}</p>
+                <p className="text-xs text-[#5B6474] tabular-nums">
+                  {b.items?.length || 0} items • {new Date(b.heldAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="font-semibold text-[#2454D6] text-[13px] tabular-nums">₹{(b.subTotal || 0).toFixed(2)}</p>
+                <span className="text-[11px] font-medium text-[#2454D6]">Resume</span>
+              </div>
             </div>
-            <div className="mt-3 space-y-2 max-h-72 overflow-y-auto">
-              {heldBills.map((b) => (
-                <div
-                  key={b._id}
-                  onClick={() => {
-                    resumeHeldBill(b);
-                    setShowHeldModal(false);
-                    navigate('/billing');
-                  }}
-                  className="p-3 bg-[#F7F8FA] hover:bg-[#EEF3FF] border border-[#E5E7EB] rounded-[6px] flex items-center justify-between cursor-pointer"
-                >
-                  <div>
-                    <p className="font-medium text-[13px]">{b.customerName || 'Walk-in'}</p>
-                    <p className="text-xs text-[#5B6474] tabular-nums">
-                      {b.items?.length || 0} items • {new Date(b.heldAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-semibold text-[#2454D6] text-[13px] tabular-nums">₹{(b.subTotal || 0).toFixed(2)}</p>
-                    <span className="text-[11px] font-medium text-[#2454D6]">Resume</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          ))}
         </div>
-      )}
+      </AppDialog>
     </>
   );
 }

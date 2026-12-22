@@ -7,6 +7,7 @@ import HeldBill from '../models/HeldBill.js';
 import Customer from '../models/Customer.js';
 import CustomerLedger from '../models/CustomerLedger.js';
 import Supplier from '../models/Supplier.js';
+import SupplierPayment from '../models/SupplierPayment.js';
 import Purchase from '../models/Purchase.js';
 import Expense from '../models/Expense.js';
 import DayClose from '../models/DayClose.js';
@@ -17,6 +18,7 @@ import Category from '../models/Category.js';
 import Retailer from '../models/Retailer.js';
 import RetailerLedger from '../models/RetailerLedger.js';
 import RetailerEmiPlan from '../models/RetailerEmiPlan.js';
+import IdempotencyKey from '../models/IdempotencyKey.js';
 
 const baseModels = {
   User,
@@ -26,6 +28,7 @@ const baseModels = {
   Customer,
   CustomerLedger,
   Supplier,
+  SupplierPayment,
   Purchase,
   Expense,
   DayClose,
@@ -35,7 +38,8 @@ const baseModels = {
   Category,
   Retailer,
   RetailerLedger,
-  RetailerEmiPlan
+  RetailerEmiPlan,
+  IdempotencyKey
 };
 
 const schemaRegistry = new Map();

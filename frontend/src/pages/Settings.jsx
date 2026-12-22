@@ -21,6 +21,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import TransliterateInput from '../components/TransliterateInput';
 import BarcodeCheatSheetModal from '../components/BarcodeCheatSheetModal';
+import AppDialog from '../components/AppDialog';
 
 export default function Settings() {
   const { user, updateShop } = useAuth();
@@ -620,36 +621,51 @@ export default function Settings() {
       </div>
 
       {/* Add Staff Modal */}
-      {showAddStaff && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handleAddStaff} className="bg-white dark:bg-[#131C31] border border-[#E5E7EB] rounded-[8px] w-full max-w-md p-5 shadow-2xl space-y-3">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-              <h3 className="text-[15px] font-semibold">Add Operator</h3>
-              <button type="button" onClick={() => setShowAddStaff(false)}><X className="w-4 h-4 text-[#5B6474]" /></button>
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold mb-1">Staff Name *</label>
-              <input type="text" required value={newStaff.name} onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })} className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" autoFocus />
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold mb-1">Role</label>
-              <select value={newStaff.role} onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })} className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]">
-                <option value="CASHIER">Cashier (Billing only)</option>
-                <option value="MANAGER">Manager (Billing, Day Close, Reports)</option>
-                <option value="ADMIN">Admin (Full Control)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold mb-1">4-Digit Login PIN *</label>
-              <input type="password" maxLength={4} required value={newStaff.pin} onChange={(e) => setNewStaff({ ...newStaff, pin: e.target.value.replace(/\D/g, '') })} className="w-full h-[38px] px-3 border border-[#E5E7EB] rounded-[6px] text-[14px] font-mono tracking-widest" />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowAddStaff(false)} className="h-[38px] px-4 rounded-[6px] border border-[#E5E7EB] text-[13px]">Cancel</button>
-              <button type="submit" disabled={savingStaff} className="h-[38px] px-4 rounded-[6px] bg-[#2454D6] text-white text-[13px] font-semibold">{savingStaff ? 'Saving...' : 'Create Staff'}</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <AppDialog
+        isOpen={showAddStaff}
+        onClose={() => !savingStaff && setShowAddStaff(false)}
+        size="sm"
+        title="Add Operator"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddStaff(false)}
+              disabled={savingStaff}
+              className="h-[38px] px-4 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] text-[13px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="add-staff-form"
+              disabled={savingStaff}
+              className="h-[38px] px-4 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white text-[13px] font-semibold"
+            >
+              {savingStaff ? 'Saving...' : 'Create Staff'}
+            </button>
+          </div>
+        }
+      >
+        <form id="add-staff-form" onSubmit={handleAddStaff} className="space-y-3">
+          <div>
+            <label className="block text-[12px] font-semibold mb-1">Staff Name *</label>
+            <input type="text" required value={newStaff.name} onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })} className="w-full h-[38px] px-3 border border-[#E5E7EB] dark:border-[#25324D] bg-white dark:bg-[#0F1626] rounded-[6px] text-[13px]" autoFocus />
+          </div>
+          <div>
+            <label className="block text-[12px] font-semibold mb-1">Role</label>
+            <select value={newStaff.role} onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })} className="w-full h-[38px] px-3 border border-[#E5E7EB] dark:border-[#25324D] bg-white dark:bg-[#0F1626] rounded-[6px] text-[13px]">
+              <option value="CASHIER">Cashier (Billing only)</option>
+              <option value="MANAGER">Manager (Billing, Day Close, Reports)</option>
+              <option value="ADMIN">Admin (Full Control)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[12px] font-semibold mb-1">4-Digit Login PIN *</label>
+            <input type="password" maxLength={4} pattern="\d{4}" required value={newStaff.pin} onChange={(e) => setNewStaff({ ...newStaff, pin: e.target.value.replace(/\D/g, '') })} className="w-full h-[38px] px-3 border border-[#E5E7EB] dark:border-[#25324D] bg-white dark:bg-[#0F1626] rounded-[6px] text-[14px] font-mono tracking-widest" />
+          </div>
+        </form>
+      </AppDialog>
 
       {barcodeModalOpen && (
         <BarcodeCheatSheetModal isOpen={barcodeModalOpen} onClose={() => setBarcodeModalOpen(false)} items={allItemsList} />

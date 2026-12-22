@@ -17,6 +17,10 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import AppDialog from '../components/AppDialog';
+import SupplierFormModal from '../components/SupplierFormModal';
+import ProductFormModal from '../components/ProductFormModal';
+import { generateIdempotencyKey } from '../utils/idempotency';
 
 function getLocalTodayString() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -442,10 +446,12 @@ export default function PurchaseEntry() {
         purchaseDate,
         items: payloadItems,
         totalAmount,
-        paidAmount: numericPaid,
+        paidAmount: paymentMode === 'CREDIT' ? 0 : numericPaid,
         paymentMode,
         balanceDue,
         notes: notes.trim()
+      }, {
+        headers: { 'X-Idempotency-Key': generateIdempotencyKey('purchase') }
       });
 
       localStorage.removeItem(draftKey);
@@ -1092,105 +1098,69 @@ export default function PurchaseEntry() {
       </form>
 
       {/* Confirm Summary Modal */}
-      {confirmOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#131C31] rounded-[8px] max-w-sm w-full p-5 shadow-2xl border border-[#E5E7EB] dark:border-[#25324D] space-y-3">
-            <h3 className="text-[15px] font-semibold">Confirm purchase &amp; receive stock</h3>
-            <div className="p-3 rounded-[6px] bg-[#F7F8FA] dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#25324D] space-y-1.5 text-[13px]">
-              <div className="flex justify-between"><span className="text-[#5B6474]">Supplier</span><span className="font-semibold">{selectedSupplier?.name}</span></div>
-              <div className="flex justify-between"><span className="text-[#5B6474]">Items</span><span className="font-semibold tabular-nums">{validItems.length}</span></div>
-              <div className="flex justify-between"><span className="text-[#5B6474]">Total</span><span className="font-bold tabular-nums">{formatInr(totalAmount)}</span></div>
-              <div className="flex justify-between"><span className="text-[#5B6474]">Paid ({paymentMode})</span><span className="font-semibold text-[#0F7B4F] tabular-nums">{formatInr(numericPaid)}</span></div>
-              <div className="flex justify-between pt-1.5 border-t border-[#E5E7EB] font-bold">
-                <span>Balance payable</span>
-                <span className={`tabular-nums ${balanceDue > 0 ? 'text-[#C42B2B]' : 'text-[#0F7B4F]'}`}>{formatInr(balanceDue)}</span>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setConfirmOpen(false)} disabled={submitting} className="h-[38px] rounded-[6px] border border-[#E5E7EB] text-[13px] font-medium">
-                Back
-              </button>
-              <button type="button" onClick={handleConfirmSave} disabled={submitting} className="h-[38px] rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white text-[13px] font-semibold">
-                {submitting ? 'Saving...' : 'Confirm'}
-              </button>
-            </div>
+      <AppDialog
+        isOpen={confirmOpen}
+        onClose={() => !submitting && setConfirmOpen(false)}
+        size="md"
+        title="Confirm purchase & receive stock"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(false)}
+              disabled={submitting}
+              className="h-[40px] px-4 rounded-[6px] border border-[#E5E7EB] dark:border-[#25324D] text-[13px] font-medium"
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmSave}
+              disabled={submitting}
+              className="h-[40px] px-5 rounded-[6px] bg-[#2454D6] hover:bg-[#1D44B8] disabled:opacity-50 text-white text-[13px] font-semibold"
+            >
+              {submitting ? 'Saving...' : 'Confirm & Receive'}
+            </button>
+          </div>
+        }
+      >
+        <div className="p-3.5 rounded-[8px] bg-[#F7F8FA] dark:bg-[#0F1626] border border-[#E5E7EB] dark:border-[#25324D] space-y-2 text-[13px]">
+          <div className="flex justify-between"><span className="text-[#5B6474]">Supplier</span><span className="font-semibold">{selectedSupplier?.name}</span></div>
+          <div className="flex justify-between"><span className="text-[#5B6474]">Items</span><span className="font-semibold tabular-nums">{validItems.length}</span></div>
+          <div className="flex justify-between"><span className="text-[#5B6474]">Total</span><span className="font-bold tabular-nums">{formatInr(totalAmount)}</span></div>
+          <div className="flex justify-between"><span className="text-[#5B6474]">Paid ({paymentMode})</span><span className="font-semibold text-[#0F7B4F] tabular-nums">{formatInr(paymentMode === 'CREDIT' ? 0 : numericPaid)}</span></div>
+          <div className="flex justify-between pt-2 border-t border-[#E5E7EB] font-bold">
+            <span>Balance payable</span>
+            <span className={`tabular-nums ${balanceDue > 0 ? 'text-[#C42B2B]' : 'text-[#0F7B4F]'}`}>{formatInr(balanceDue)}</span>
           </div>
         </div>
-      )}
+      </AppDialog>
 
-      {/* Inline New Supplier Modal */}
-      {newSupplierModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handleCreateSupplier} className="bg-white dark:bg-[#131C31] rounded-[8px] max-w-sm w-full p-5 shadow-2xl border border-[#E5E7EB] space-y-3">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-              <h3 className="text-[15px] font-semibold">New supplier</h3>
-              <button type="button" onClick={() => setNewSupplierModal(false)}><X className="w-4 h-4 text-[#5B6474]" /></button>
-            </div>
-            <div>
-              <label className="text-[12px] font-semibold block mb-1">Supplier Name *</label>
-              <input type="text" required value={newSupForm.name} onChange={(e) => setNewSupForm({ ...newSupForm, name: e.target.value })} className="w-full h-[36px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" autoFocus />
-            </div>
-            <div>
-              <label className="text-[12px] font-semibold block mb-1">Company Name</label>
-              <input type="text" value={newSupForm.companyName} onChange={(e) => setNewSupForm({ ...newSupForm, companyName: e.target.value })} className="w-full h-[36px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-            </div>
-            <div>
-              <label className="text-[12px] font-semibold block mb-1">Phone</label>
-              <input type="tel" value={newSupForm.phone} onChange={(e) => setNewSupForm({ ...newSupForm, phone: e.target.value })} className="w-full h-[36px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-            </div>
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setNewSupplierModal(false)} className="h-[36px] px-3.5 rounded-[6px] border border-[#E5E7EB] text-[13px]">Cancel</button>
-              <button type="submit" disabled={savingSupplier} className="h-[36px] px-4 rounded-[6px] bg-[#2454D6] text-white text-[13px] font-semibold">{savingSupplier ? 'Saving...' : 'Save'}</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <SupplierFormModal
+        isOpen={newSupplierModal}
+        onClose={() => setNewSupplierModal(false)}
+        existingSuppliers={suppliers}
+        onSaved={(created) => {
+          if (created?._id) {
+            setSuppliers((prev) => [...prev, created]);
+            setSupplierId(created._id);
+          }
+        }}
+      />
 
-      {/* Inline New Item Modal */}
-      {newItemModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <form onSubmit={handleCreateNewItem} className="bg-white dark:bg-[#131C31] rounded-[8px] max-w-sm w-full p-5 shadow-2xl border border-[#E5E7EB] space-y-3">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-              <h3 className="text-[15px] font-semibold">New item</h3>
-              <button type="button" onClick={() => setNewItemModal(false)}><X className="w-4 h-4 text-[#5B6474]" /></button>
-            </div>
-            <div>
-              <label className="text-[12px] font-semibold block mb-1">Item Name *</label>
-              <input type="text" required value={newItemForm.name} onChange={(e) => setNewItemForm({ ...newItemForm, name: e.target.value })} className="w-full h-[36px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" autoFocus />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[12px] font-semibold block mb-1">Unit</label>
-                <select value={newItemForm.unit} onChange={(e) => setNewItemForm({ ...newItemForm, unit: e.target.value })} className="w-full h-[36px] px-2 border border-[#E5E7EB] rounded-[6px] text-[13px]">
-                  <option value="pcs">pcs</option>
-                  <option value="kg">kg</option>
-                  <option value="ltr">ltr</option>
-                  <option value="pack">pack</option>
-                  <option value="box">box</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[12px] font-semibold block mb-1">Barcode</label>
-                <input type="text" value={newItemForm.barcode} onChange={(e) => setNewItemForm({ ...newItemForm, barcode: e.target.value })} className="w-full h-[36px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[12px] font-semibold block mb-1">Cost Price (₹)</label>
-                <input type="number" min="0" step="0.01" value={newItemForm.purchasePrice} onChange={(e) => setNewItemForm({ ...newItemForm, purchasePrice: e.target.value })} className="w-full h-[36px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-              </div>
-              <div>
-                <label className="text-[12px] font-semibold block mb-1">Selling Price (₹)</label>
-                <input type="number" min="0" step="0.01" value={newItemForm.sellingPrice} onChange={(e) => setNewItemForm({ ...newItemForm, sellingPrice: e.target.value })} className="w-full h-[36px] px-3 border border-[#E5E7EB] rounded-[6px] text-[13px]" />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setNewItemModal(false)} className="h-[36px] px-3.5 rounded-[6px] border border-[#E5E7EB] text-[13px]">Cancel</button>
-              <button type="submit" disabled={savingNewItem} className="h-[36px] px-4 rounded-[6px] bg-[#2454D6] text-white text-[13px] font-semibold">{savingNewItem ? 'Saving...' : 'Save'}</button>
-            </div>
-          </form>
-        </div>
-      )}
+      <ProductFormModal
+        isOpen={newItemModal}
+        onClose={() => setNewItemModal(false)}
+        categories={Array.from(new Set(allItems.map((i) => i.category).filter(Boolean)))}
+        onSaved={(created) => {
+          if (created?._id) {
+            setAllItems((prev) => [...prev, created]);
+            if (newItemTargetRow !== null && newItemTargetRow !== undefined) {
+              selectItemForRow(newItemTargetRow, created);
+            }
+          }
+        }}
+      />
     </div>
   );
 }

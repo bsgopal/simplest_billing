@@ -429,12 +429,12 @@ export default function CameraBarcodeScanner({
 
           {/* Detection Alert Badge */}
           {lastScanned && (
-            <div className="absolute bottom-4 left-4 right-4 bg-brand-500 text-slate-950 px-4 py-2.5 rounded-2xl shadow-xl flex items-center justify-between font-bold text-xs animate-in slide-in-from-bottom duration-150">
+            <div className="absolute bottom-4 left-4 right-4 bg-[#5B5CE6] text-white px-4 py-2.5 rounded-xl shadow-xl flex items-center justify-between font-semibold text-xs animate-in slide-in-from-bottom duration-150">
               <div className="flex items-center gap-2">
                 <CheckCircle className="w-4 h-4" />
                 <span>Detected: <span className="font-mono">{lastScanned}</span></span>
               </div>
-              {continuous && <span className="text-[10px] bg-slate-950/20 px-2 py-0.5 rounded font-black">Next ready</span>}
+              {continuous && <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-semibold">Next ready</span>}
             </div>
           )}
 
@@ -460,7 +460,7 @@ export default function CameraBarcodeScanner({
                     }
                   }
                 }}
-                className="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs transition shadow-xs flex items-center gap-1.5 active:scale-95"
+                className="px-4 py-2 bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-semibold rounded-lg text-xs transition flex items-center gap-1.5 active:scale-95"
               >
                 <Camera className="w-4 h-4" />
                 <span>Tap to Allow Camera Permission</span>

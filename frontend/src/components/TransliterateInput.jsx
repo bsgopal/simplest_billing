@@ -200,10 +200,10 @@ export default function TransliterateInput({
           type="button"
           tabIndex={-1}
           onClick={handleBadgeClick}
-          className={`absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md text-[10px] font-black tracking-tight transition flex items-center gap-1 shadow-2xs select-none ${
+          className={`absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md text-[10px] font-semibold tracking-tight transition flex items-center gap-1 select-none ${
             localPhonetic
-              ? 'bg-brand-500 text-slate-950 hover:bg-brand-600'
-              : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+              ? 'bg-[#5B5CE6] text-white hover:bg-[#4F46E5]'
+              : 'bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB]'
           }`}
           title={
             localPhonetic

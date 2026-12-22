@@ -514,7 +514,7 @@ export default function NewBill() {
           <div className="p-2.5 sm:p-3 border-b border-slate-100 bg-slate-50/50 space-y-2 sticky top-0 z-30">
             {/* Combo Input Group */}
             <div className="relative">
-              <div className="flex items-center bg-white border border-slate-300 rounded-xl shadow-2xs focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500 transition overflow-hidden">
+              <div className="flex items-center bg-white border border-slate-300 rounded-xl  focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500 transition overflow-hidden">
                 
                 {/* Combo 1: Category Selector Dropdown */}
                 <div className="relative border-r border-slate-200 bg-slate-50/80 shrink-0">
@@ -669,7 +669,7 @@ export default function NewBill() {
                               onClick={() => setSelectedCategory(c)}
                               className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-black transition ${
                                 selectedCategory === c
-                                  ? 'bg-brand-500 text-slate-950'
+                                  ? 'bg-brand-500 text-white'
                                   : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
                               }`}
                             >
@@ -746,7 +746,7 @@ export default function NewBill() {
                               </div>
                               <button
                                 type="button"
-                                className="px-2.5 py-1 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-lg text-[10px] shadow-2xs"
+                                className="px-2.5 py-1 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-lg text-[10px] "
                               >
                                 {item.allowDecimals ? 'Scale' : '+ Add'}
                               </button>
@@ -770,7 +770,7 @@ export default function NewBill() {
                   <button
                     key={qItem._id}
                     onClick={() => handleItemClick(qItem)}
-                    className="shrink-0 px-2.5 py-1 bg-brand-50 hover:bg-brand-100 active:scale-95 border border-brand-200 rounded-lg text-xs font-black text-slate-900 transition flex items-center gap-1 shadow-2xs"
+                    className="shrink-0 px-2.5 py-1 bg-brand-50 hover:bg-brand-100 active:scale-95 border border-brand-200 rounded-lg text-xs font-black text-slate-900 transition flex items-center gap-1 "
                   >
                     <span>{getItemDisplayName(qItem)}</span>
                     <span className="text-brand-700 font-bold">₹{qItem.sellingPrice}</span>
@@ -789,10 +789,10 @@ export default function NewBill() {
                 setShowComboDropdown(true);
                 searchInputRef.current?.focus();
               }}
-              className="w-full p-3.5 bg-gradient-to-r from-brand-50 to-lime-50 hover:from-brand-100 hover:to-lime-100 border border-brand-200 rounded-2xl flex items-center justify-between text-left transition shadow-2xs group"
+              className="w-full p-3.5 bg-gradient-to-r from-brand-50 to-lime-50 hover:from-brand-100 hover:to-lime-100 border border-brand-200 rounded-2xl flex items-center justify-between text-left transition  group"
             >
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-brand-500 text-slate-950 flex items-center justify-center font-black">
+                <div className="w-8 h-8 rounded-xl bg-brand-500 text-white flex items-center justify-center font-black">
                   <Package className="w-4 h-4" />
                 </div>
                 <div>
@@ -846,19 +846,19 @@ export default function NewBill() {
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px] font-medium pt-1">
                 <div className="flex items-center gap-1.5">
-                  <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-[10px] text-slate-800 shadow-2xs">F2</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-[10px] text-slate-800 ">F2</kbd>
                   <span>Search Stocks</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-[10px] text-slate-800 shadow-2xs">F10</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-[10px] text-slate-800 ">F10</kbd>
                   <span>Checkout / Pay</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-[10px] text-slate-800 shadow-2xs">F8</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-[10px] text-slate-800 ">F8</kbd>
                   <span>Hold Bill</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-[10px] text-slate-800 shadow-2xs">Gun</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono font-bold text-[10px] text-slate-800 ">Gun</kbd>
                   <span>Auto-scans</span>
                 </div>
               </div>
@@ -1078,7 +1078,7 @@ export default function NewBill() {
                 type="button"
                 onClick={() => setPaymentModalOpen(true)}
                 disabled={cartItems.length === 0}
-                className="py-2.5 bg-brand-500 hover:bg-brand-600 disabled:opacity-40 text-slate-950 font-black rounded-xl text-sm flex items-center justify-center gap-1.5 shadow-md transition active:scale-98"
+                className="py-2.5 bg-brand-500 hover:bg-brand-600 disabled:opacity-40 text-white font-black rounded-xl text-sm flex items-center justify-center gap-1.5 shadow-md transition active:scale-98"
               >
                 <CreditCard className="w-4 h-4" />
                 <span>PAY (F10)</span>
@@ -1162,7 +1162,7 @@ export default function NewBill() {
               </button>
               <button
                 type="submit"
-                className="py-2.5 bg-brand-500 text-slate-950 font-black rounded-xl text-xs"
+                className="py-2.5 bg-brand-500 text-white font-black rounded-xl text-xs"
               >
                 Save Customer
               </button>

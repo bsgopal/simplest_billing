@@ -87,7 +87,7 @@ export default function BottomNav() {
   return (
     <>
       {/* Mobile Bottom Navigation Bar (md:hidden) - Flat, Non-overlapping, Clean */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 px-1 py-1 flex items-center justify-between gap-0.5 shadow-md safe-area-pb">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-[#EAECEF] z-40 px-1.5 py-1 flex items-center justify-between gap-1 safe-area-pb">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = location.pathname === item.path;
@@ -97,10 +97,10 @@ export default function BottomNav() {
               <button
                 key={item.label}
                 onClick={() => handleNavClick(item.path)}
-                className="flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl bg-brand-500 hover:bg-brand-600 text-slate-950 font-black shadow-xs transition active:scale-95"
+                className="flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-lg bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-semibold transition active:scale-95"
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="text-[9px] sm:text-[10px] font-black leading-none mt-1 truncate max-w-full">{item.label}</span>
+                <span className="text-[9px] sm:text-[10px] font-semibold leading-none mt-1 truncate max-w-full">{item.label}</span>
               </button>
             );
           }
@@ -109,8 +109,8 @@ export default function BottomNav() {
             <button
               key={item.label}
               onClick={() => handleNavClick(item.path)}
-              className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition ${
-                isActive ? 'text-brand-700 font-extrabold' : 'text-slate-500 hover:text-slate-900 font-medium'
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition ${
+                isActive ? 'text-[#5B5CE6] font-semibold' : 'text-[#6B7280] hover:text-[#111827] font-medium'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -122,8 +122,8 @@ export default function BottomNav() {
         {/* More Menu Toggle */}
         <button
           onClick={() => setDrawerOpen(true)}
-          className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition ${
-            drawerOpen ? 'text-brand-700 font-bold' : 'text-slate-500 hover:text-slate-900 font-medium'
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition ${
+            drawerOpen ? 'text-[#5B5CE6] font-semibold' : 'text-[#6B7280] hover:text-[#111827] font-medium'
           }`}
         >
           <Menu className="w-4 h-4 shrink-0" />
@@ -131,65 +131,61 @@ export default function BottomNav() {
         </button>
       </nav>
 
-      {/* Mobile Tree Menu Drawer */}
+      {/* Mobile Menu Drawer */}
       {drawerOpen && (
-        <div className="md:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex flex-col justify-end">
-          <div className="bg-white rounded-t-3xl max-h-[85vh] overflow-y-auto p-4 space-y-4 shadow-2xl animate-in slide-in-from-bottom duration-200 pb-16">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                <Menu className="w-4 h-4 text-brand-600" />
-                Navigation Tree
+        <div className="md:hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex flex-col justify-end">
+          <div className="bg-[#FAFAFC] rounded-t-2xl max-h-[85vh] overflow-y-auto p-4 space-y-3 shadow-2xl border-t border-[#EAECEF] animate-in slide-in-from-bottom duration-200 pb-16">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[#EAECEF]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] flex items-center gap-2">
+                <Menu className="w-4 h-4 text-[#5B5CE6]" />
+                Navigation
               </span>
               <button 
                 onClick={() => setDrawerOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl bg-slate-100"
+                className="p-1.5 text-[#6B7280] hover:text-[#111827] rounded-lg bg-white border border-[#EAECEF]"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Tree Sections */}
+            {/* Sections */}
             <div className="space-y-3">
               {drawerGroups.map((grp) => {
                 const GrpIcon = grp.icon;
                 return (
-                  <div key={grp.title} className="bg-slate-50 rounded-2xl p-2.5 border border-slate-200/80">
-                    <div className="text-[11px] font-black uppercase text-slate-500 tracking-wider mb-1.5 flex items-center gap-1.5 px-1">
-                      <GrpIcon className="w-3.5 h-3.5 text-brand-600" />
+                  <div key={grp.title} className="bg-white rounded-xl p-2.5 border border-[#EAECEF]">
+                    <div className="text-[10px] font-semibold uppercase text-[#9CA3AF] tracking-wider mb-1.5 flex items-center gap-1.5 px-1.5">
+                      <GrpIcon className="w-3.5 h-3.5 text-[#5B5CE6]" />
                       <span>{grp.title}</span>
                     </div>
 
-                    <div className="space-y-1">
-                      {grp.items.map((item, idx) => {
+                    <div className="space-y-0.5">
+                      {grp.items.map((item) => {
                         const ItemIcon = item.icon;
-                        const isLast = idx === grp.items.length - 1;
                         const isActive = location.pathname === item.path;
 
                         return (
                           <button
                             key={item.path}
                             onClick={() => handleNavClick(item.path)}
-                            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition ${
+                            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] transition ${
                               isActive
-                                ? 'bg-brand-500 text-slate-950 font-black shadow-2xs'
-                                : 'text-slate-700 hover:bg-white bg-white/60 font-semibold'
+                                ? 'bg-[#EEF2FF] text-[#4F46E5] font-semibold'
+                                : 'text-[#374151] hover:bg-[#F5F6F8] font-medium'
                             }`}
                           >
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-[10px] text-slate-400">
-                                {isLast ? '└──' : '├──'}
-                              </span>
-                              <ItemIcon className="w-3.5 h-3.5" />
+                            <div className="flex items-center gap-2.5">
+                              <ItemIcon className={`w-4 h-4 ${isActive ? 'text-[#5B5CE6]' : 'text-[#9CA3AF]'}`} />
                               <span>{item.label}</span>
                             </div>
 
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center gap-1.5">
                               {item.badge && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-brand-100 text-brand-900">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-[#ECFDF5] text-[#059669]">
                                   {item.badge}
                                 </span>
                               )}
-                              <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                              <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF]" />
                             </div>
                           </button>
                         );

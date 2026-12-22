@@ -146,7 +146,7 @@ export default function PaymentModal({ onClose, onSuccess }) {
             <div className="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400 font-semibold">
               <span>Subtotal: ₹{calculations.subTotal.toFixed(2)}</span>
               {calculations.taxAmount > 0 && (
-                <span className="text-lime-400">
+                <span className="text-[#A5B4FC]">
                   GST: ₹{calculations.taxAmount.toFixed(2)} (CGST ₹{calculations.cgstAmount.toFixed(2)} + SGST ₹{calculations.sgstAmount.toFixed(2)})
                 </span>
               )}
@@ -332,7 +332,7 @@ export default function PaymentModal({ onClose, onSuccess }) {
             type="button"
             onClick={() => handleSubmit(true, false)}
             disabled={saving}
-            className="py-3 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-98"
+            className="py-3 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-98"
           >
             <Printer className="w-4 h-4" />
             <span>Save &amp; Print</span>

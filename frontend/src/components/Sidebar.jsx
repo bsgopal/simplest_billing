@@ -106,8 +106,8 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className="hidden md:flex flex-col w-60 lg:w-68 bg-white border-r border-slate-200/90 h-[calc(100vh-53px)] sticky top-[53px] p-3 shadow-xs select-none">
-      <div className="space-y-1.5 flex-1 overflow-y-auto pr-1">
+    <aside className="hidden md:flex flex-col w-[228px] lg:w-[240px] bg-[#F5F6F8] border-r border-[#EAECEF] h-[calc(100vh-53px)] sticky top-[53px] px-2.5 py-3 select-none shrink-0">
+      <div className="space-y-2 flex-1 overflow-y-auto pr-0.5">
         {menuGroups.map((group) => {
           if (group.isSingle) {
             const Icon = group.icon;
@@ -116,14 +116,14 @@ export default function Sidebar() {
               <button
                 key={group.path}
                 onClick={() => navigate(group.path)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] transition-all ${
                   isActive
-                    ? 'bg-brand-500 text-slate-950 shadow-xs font-black'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                    ? 'bg-white text-[#111827] font-semibold border border-[#EAECEF] shadow-[0_1px_2px_rgba(16,24,40,0.04)]'
+                    : 'text-[#6B7280] hover:text-[#111827] hover:bg-white/60 font-medium border border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-slate-950' : 'text-slate-400'}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-[#5B5CE6]' : 'text-[#9CA3AF]'}`} strokeWidth={1.75} />
                   <span>{group.label}</span>
                 </div>
               </button>
@@ -135,38 +135,34 @@ export default function Sidebar() {
           const GroupIcon = group.icon;
 
           return (
-            <div key={group.id} className="rounded-xl overflow-hidden border border-slate-100 bg-slate-50/50 mb-1">
-              {/* Collapsible Folder Header (JSON Tree Root) */}
+            <div key={group.id} className="pt-1">
+              {/* Section Header */}
               <button
                 type="button"
                 onClick={() => toggleGroup(group.id)}
-                className={`w-full flex items-center justify-between px-3 py-2 text-xs font-black transition-all ${
-                  hasActiveChild
-                    ? 'bg-brand-50 text-brand-950 border-b border-brand-200/60'
-                    : 'text-slate-700 hover:bg-slate-100/90'
-                }`}
+                className="w-full flex items-center justify-between px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#9CA3AF] hover:text-[#6B7280] transition-colors"
               >
-                <div className="flex items-center gap-2">
-                  <GroupIcon className={`w-4 h-4 ${hasActiveChild ? 'text-brand-600' : 'text-slate-400'}`} />
+                <div className="flex items-center gap-1.5">
+                  <GroupIcon className={`w-3.5 h-3.5 ${hasActiveChild ? 'text-[#5B5CE6]' : 'text-[#9CA3AF]'}`} strokeWidth={1.75} />
                   <span>{group.label}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   {group.badge && (
-                    <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-md font-bold bg-slate-200 text-slate-700">
+                    <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-md font-medium bg-[#EAECEF] text-[#6B7280]">
                       {group.badge}
                     </span>
                   )}
                   {isOpen ? (
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                    <ChevronDown className="w-3 h-3 text-[#9CA3AF]" />
                   ) : (
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                    <ChevronRight className="w-3 h-3 text-[#9CA3AF]" />
                   )}
                 </div>
               </button>
 
-              {/* Tree Branch Children */}
+              {/* Children */}
               {isOpen && (
-                <div className="py-1 px-1 bg-white space-y-0.5">
+                <div className="mt-0.5 space-y-0.5">
                   {group.children.map((child) => {
                     const ChildIcon = child.icon;
                     const isChildActive = location.pathname === child.path;
@@ -175,24 +171,20 @@ export default function Sidebar() {
                       <button
                         key={child.path}
                         onClick={() => navigate(child.path)}
-                        className={`w-full flex items-center justify-between pl-4 pr-2.5 py-2 rounded-lg text-xs transition-all relative ${
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] transition-all ${
                           isChildActive
-                            ? 'bg-brand-500 text-slate-950 font-black shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'
+                            ? 'bg-white text-[#111827] font-semibold border border-[#EAECEF] shadow-[0_1px_2px_rgba(16,24,40,0.04)]'
+                            : 'text-[#6B7280] hover:text-[#111827] hover:bg-white/60 font-medium border border-transparent'
                         }`}
                       >
-                        <div className="flex items-center gap-2">
-                          {/* Tree branch connector symbol */}
-                          <span className={`font-mono text-[11px] select-none ${isChildActive ? 'text-slate-950 opacity-60' : 'text-slate-300'}`}>
-                            {child.isLast ? '└──' : '├──'}
-                          </span>
-                          <ChildIcon className={`w-3.5 h-3.5 ${isChildActive ? 'text-slate-950' : 'text-slate-400'}`} />
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <ChildIcon className={`w-4 h-4 shrink-0 ${isChildActive ? 'text-[#5B5CE6]' : 'text-[#9CA3AF]'}`} strokeWidth={1.75} />
                           <span className="truncate">{child.label}</span>
                         </div>
 
                         {child.badge && (
-                          <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold ${
-                            isChildActive ? 'bg-slate-950 text-brand-400' : 'bg-brand-100 text-brand-800'
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0 ${
+                            isChildActive ? 'bg-[#EEF2FF] text-[#4F46E5]' : 'bg-[#ECFDF5] text-[#059669]'
                           }`}>
                             {child.badge}
                           </span>
@@ -208,10 +200,10 @@ export default function Sidebar() {
       </div>
 
       {/* Footer Info */}
-      <div className="pt-2.5 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between px-2">
-        <span>Simple Billing</span>
-        <span className="text-emerald-600 font-bold flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+      <div className="pt-2.5 border-t border-[#EAECEF] text-[11px] text-[#6B7280] flex items-center justify-between px-2">
+        <span className="font-medium">Simple Billing</span>
+        <span className="text-[#059669] font-medium flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-[#10B981]" />
           Online
         </span>
       </div>

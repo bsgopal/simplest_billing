@@ -99,136 +99,139 @@ export default function Dashboard() {
     : pendingList.reduce((sum, c) => sum + (Number(c.balanceDue || c.currentBalance) || 0), 0);
 
   return (
-    <div className="w-full space-y-3 pb-16 md:pb-4 select-none">
+    <div className="w-full space-y-4 pb-16 md:pb-4 select-none">
       
-      {/* 1. TOP HEADER & QUICK ACTION BAR (Compact & Space-Efficient) */}
-      <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* 1. TOP HEADER & QUICK ACTION BAR */}
+      <div className="bg-white p-4 rounded-xl border border-[#EAECEF] flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Store Info */}
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-brand-50 text-brand-800 flex items-center justify-center font-black border border-brand-200 shrink-0">
-            <Store className="w-5 h-5 text-brand-700" />
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center border border-[#E0E7FF] shrink-0">
+            <Store className="w-5 h-5 text-[#5B5CE6]" strokeWidth={1.75} />
           </div>
           <div>
-            <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-tight">
+            <h1 className="text-[15px] sm:text-[16px] font-semibold text-[#111827] tracking-tight leading-tight">
               {storeName}
             </h1>
-            <p className="text-[11px] text-slate-500 font-semibold flex items-center gap-1.5 mt-0.5">
+            <p className="text-[12px] text-[#6B7280] font-normal flex items-center gap-1.5 mt-0.5">
               <span>{user?.name || 'Owner'}</span>
-              <span>•</span>
-              <span className="text-emerald-700 font-bold">POS Ready</span>
+              <span className="text-[#D1D5DB]">•</span>
+              <span className="inline-flex items-center gap-1 text-[#059669] font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+                POS Ready
+              </span>
             </p>
           </div>
         </div>
 
         {/* Compact Quick Actions */}
-        <div className="flex items-center flex-wrap gap-1.5">
+        <div className="flex items-center flex-wrap gap-2">
           <button
             onClick={() => navigate('/billing')}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-brand-500 hover:bg-brand-400 text-slate-950 font-black rounded-xl text-xs transition shadow-2xs active:scale-95 cursor-pointer"
+            className="btn-primary cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
-            <span>+ New Bill</span>
+            <span>New Bill</span>
           </button>
 
           <button
             onClick={() => navigate('/stock')}
-            className="flex items-center gap-1.5 px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-bold rounded-xl text-xs transition active:scale-95 cursor-pointer"
+            className="btn-secondary cursor-pointer"
           >
-            <Barcode className="w-4 h-4 text-sky-700" />
+            <Barcode className="w-4 h-4 text-[#6B7280]" strokeWidth={1.75} />
             <span>Stock Inward</span>
           </button>
 
           <button
             onClick={() => navigate('/items')}
-            className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold rounded-xl text-xs transition active:scale-95 cursor-pointer"
+            className="btn-secondary cursor-pointer"
           >
-            <Package className="w-4 h-4 text-amber-700" />
+            <Package className="w-4 h-4 text-[#6B7280]" strokeWidth={1.75} />
             <span>Products</span>
           </button>
 
           <button
             onClick={() => navigate('/customers')}
-            className="flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 font-bold rounded-xl text-xs transition active:scale-95 cursor-pointer"
+            className="btn-secondary cursor-pointer"
           >
-            <Users className="w-4 h-4 text-rose-700" />
+            <Users className="w-4 h-4 text-[#6B7280]" strokeWidth={1.75} />
             <span>Parties</span>
           </button>
 
-          <div className="flex items-center gap-1 ml-auto md:ml-1 border-l border-slate-200 pl-1.5">
+          <div className="flex items-center gap-1 ml-auto md:ml-1 border-l border-[#EAECEF] pl-2">
             <button
               onClick={() => navigate('/settings')}
-              className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+              className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F5F6F8] rounded-lg transition cursor-pointer"
               title="Shop Settings"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-4 h-4" strokeWidth={1.75} />
             </button>
             <button
               onClick={fetchMetrics}
-              className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+              className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F5F6F8] rounded-lg transition cursor-pointer"
               title="Refresh"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.75} />
             </button>
           </div>
         </div>
       </div>
 
-      {/* 2. KEY METRICS STRIP (Compact 4-Column Grid) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="bg-white p-3 rounded-2xl border border-slate-200/90 shadow-2xs">
+      {/* 2. KEY METRICS STRIP (Bento 4-Column Grid) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white p-4 rounded-xl border border-[#EAECEF]">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Today's Sales</span>
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+            <span className="text-[12px] font-medium text-[#6B7280]">Today's Sales</span>
+            <span className="pill-neutral tabular-nums">
               {metrics.billsCount || 0} bills
             </span>
           </div>
-          <div className="text-lg sm:text-xl font-black font-mono text-slate-900 mt-1">
+          <div className="text-[22px] font-semibold text-[#111827] tabular-nums mt-1.5 tracking-tight">
             ₹{Number(metrics.todaySales || 0).toFixed(2)}
           </div>
         </div>
 
-        <div className="bg-white p-3 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <div className="bg-white p-4 rounded-xl border border-[#EAECEF]">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Cash Collected</span>
-            <Wallet className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="text-[12px] font-medium text-[#6B7280]">Cash Collected</span>
+            <Wallet className="w-4 h-4 text-[#059669]" strokeWidth={1.75} />
           </div>
-          <div className="text-lg sm:text-xl font-black font-mono text-emerald-700 mt-1">
+          <div className="text-[22px] font-semibold text-[#059669] tabular-nums mt-1.5 tracking-tight">
             ₹{Number(metrics.cashInHand || 0).toFixed(2)}
           </div>
         </div>
 
-        <div className="bg-white p-3 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <div className="bg-white p-4 rounded-xl border border-[#EAECEF]">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">UPI &amp; Online</span>
-            <CreditCard className="w-3.5 h-3.5 text-sky-600" />
+            <span className="text-[12px] font-medium text-[#6B7280]">UPI &amp; Online</span>
+            <CreditCard className="w-4 h-4 text-[#2563EB]" strokeWidth={1.75} />
           </div>
-          <div className="text-lg sm:text-xl font-black font-mono text-sky-700 mt-1">
+          <div className="text-[22px] font-semibold text-[#2563EB] tabular-nums mt-1.5 tracking-tight">
             ₹{Number(metrics.upiAndCard || 0).toFixed(2)}
           </div>
         </div>
 
-        <div className="bg-white p-3 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <div className="bg-white p-4 rounded-xl border border-[#EAECEF]">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Customer Udhar</span>
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+            <span className="text-[12px] font-medium text-[#6B7280]">Customer Udhar</span>
+            <span className="pill-rose tabular-nums">
               {metrics.pendingCreditCustomers?.length || 0} pending
             </span>
           </div>
-          <div className="text-lg sm:text-xl font-black font-mono text-rose-600 mt-1">
+          <div className="text-[22px] font-semibold text-[#DC2626] tabular-nums mt-1.5 tracking-tight">
             ₹{totalUdhar > 0 ? totalUdhar.toFixed(2) : Number(metrics.creditGiven || 0).toFixed(2)}
           </div>
         </div>
       </div>
 
-      {/* MOBILE-ONLY TAB TOGGLE (Only on small screens) */}
-      <div className="lg:hidden flex items-center gap-1.5 bg-slate-200/70 p-1 rounded-xl">
+      {/* MOBILE-ONLY SEGMENTED TAB TOGGLE */}
+      <div className="lg:hidden flex items-center gap-1 bg-[#F4F5F7] p-1 rounded-lg">
         <button
           type="button"
           onClick={() => setMobileTab('transactions')}
-          className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-black transition ${
+          className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition ${
             mobileTab === 'transactions'
-              ? 'bg-white text-slate-950 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-[#111827] shadow-2xs font-semibold'
+              : 'text-[#6B7280] hover:text-[#111827]'
           }`}
         >
           Recent Invoices ({metrics.recentBills?.length || 0})
@@ -236,10 +239,10 @@ export default function Dashboard() {
         <button
           type="button"
           onClick={() => setMobileTab('parties')}
-          className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-black transition ${
+          className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition ${
             mobileTab === 'parties'
-              ? 'bg-rose-500 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-[#DC2626] shadow-2xs font-semibold'
+              : 'text-[#6B7280] hover:text-[#111827]'
           }`}
         >
           Customer Udhar ({metrics.pendingCreditCustomers?.length || 0})
@@ -247,66 +250,66 @@ export default function Dashboard() {
       </div>
 
       {/* 3. MAIN DASHBOARD SPLIT: INVOICES (8 Cols) + PARTIES/SHORTCUTS (4 Cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         
         {/* LEFT COLUMN: Recent Sales Invoices (lg:col-span-8) */}
-        <div className={`lg:col-span-8 space-y-2.5 ${mobileTab === 'parties' ? 'hidden lg:block' : 'block'}`}>
-          <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h2 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Receipt className="w-4 h-4 text-brand-600" />
+        <div className={`lg:col-span-8 space-y-3 ${mobileTab === 'parties' ? 'hidden lg:block' : 'block'}`}>
+          <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#EAECEF] space-y-3">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F0F1F4]">
+              <h2 className="text-[14px] font-semibold text-[#111827] flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-[#5B5CE6]" strokeWidth={1.75} />
                 Recent Sales Invoices
               </h2>
               <button
                 onClick={() => navigate('/bills')}
-                className="text-xs font-bold text-brand-800 hover:text-brand-900 flex items-center gap-1 cursor-pointer"
+                className="text-[12px] font-medium text-[#5B5CE6] hover:text-[#4F46E5] flex items-center gap-1 cursor-pointer"
               >
-                <span>View All Invoices</span>
+                <span>View All</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="divide-y divide-[#F3F4F6]">
               {metrics.recentBills?.length === 0 ? (
-                <div className="py-10 text-center text-slate-400 space-y-1.5">
-                  <Receipt className="w-8 h-8 mx-auto text-slate-300 stroke-1" />
-                  <p className="text-xs font-bold text-slate-600">No sales bills created today yet.</p>
-                  <p className="text-[11px] text-slate-400">Click "+ New Bill" above to start selling.</p>
+                <div className="py-10 text-center text-[#9CA3AF] space-y-1.5">
+                  <Receipt className="w-8 h-8 mx-auto text-[#D1D5DB] stroke-1" />
+                  <p className="text-[13px] font-medium text-[#4B5563]">No sales bills created today yet.</p>
+                  <p className="text-[12px] text-[#9CA3AF]">Click "New Bill" above to start selling.</p>
                 </div>
               ) : (
                 metrics.recentBills.map((bill) => (
                   <div
                     key={bill._id}
                     onClick={() => navigate('/bills')}
-                    className="p-2.5 sm:p-3 rounded-xl border border-slate-100 hover:border-slate-300 hover:bg-slate-50/70 flex items-center justify-between cursor-pointer transition"
+                    className="py-2.5 px-2 -mx-2 rounded-lg hover:bg-[#FAFAFC] flex items-center justify-between cursor-pointer transition"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center font-mono font-black text-xs shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-[#F4F5F7] text-[#374151] border border-[#EAECEF] flex items-center justify-center font-mono font-medium text-[11px] tabular-nums shrink-0">
                         #{bill.billNo}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-xs font-black text-slate-900 truncate">
+                        <h4 className="text-[13px] font-medium text-[#111827] truncate">
                           {bill.customer?.name || 'Walk-in Customer'}
                         </h4>
-                        <p className="text-[10px] text-slate-400 font-medium">
+                        <p className="text-[11px] text-[#6B7280] tabular-nums">
                           {new Date(bill.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {bill.items?.length || 0} items
                         </p>
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <div className="text-sm font-black font-mono text-slate-900">
-                        ₹{Number(bill.grandTotal || 0).toFixed(2)}
-                      </div>
-                      <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase ${
+                    <div className="text-right shrink-0 flex items-center gap-2.5">
+                      <span className={`${
                         bill.payments?.credit > 0
-                          ? 'bg-rose-100 text-rose-700'
+                          ? 'pill-rose'
                           : bill.payments?.upi > 0
-                          ? 'bg-sky-100 text-sky-700'
-                          : 'bg-emerald-100 text-emerald-800'
+                          ? 'pill-sky'
+                          : 'pill-green'
                       }`}>
                         {bill.payments?.credit > 0 ? 'Udhar' : bill.payments?.upi > 0 ? 'UPI' : 'Cash'}
                       </span>
+                      <div className="text-[13px] font-semibold text-[#111827] tabular-nums min-w-[72px]">
+                        ₹{Number(bill.grandTotal || 0).toFixed(2)}
+                      </div>
                     </div>
                   </div>
                 ))
@@ -316,44 +319,45 @@ export default function Dashboard() {
         </div>
 
         {/* RIGHT COLUMN: Customer Udhar & Fast Navigation (lg:col-span-4) */}
-        <div className={`lg:col-span-4 space-y-3 ${mobileTab === 'transactions' ? 'hidden lg:block' : 'block'}`}>
+        <div className={`lg:col-span-4 space-y-4 ${mobileTab === 'transactions' ? 'hidden lg:block' : 'block'}`}>
           {/* Customer Udhar Card */}
-          <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h2 className="text-xs font-black uppercase tracking-wider text-rose-800 flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-rose-600" />
-                Customer Udhar ({metrics.pendingCreditCustomers?.length || 0})
+          <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#EAECEF] space-y-3">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F0F1F4]">
+              <h2 className="text-[14px] font-semibold text-[#111827] flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#DC2626]" strokeWidth={1.75} />
+                Customer Udhar
+                <span className="pill-rose tabular-nums">{metrics.pendingCreditCustomers?.length || 0}</span>
               </h2>
               <button
                 onClick={() => navigate('/customers')}
-                className="text-xs font-bold text-rose-700 hover:text-rose-900 flex items-center gap-1 cursor-pointer"
+                className="text-[12px] font-medium text-[#5B5CE6] hover:text-[#4F46E5] flex items-center gap-1 cursor-pointer"
               >
                 <span>All</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="divide-y divide-[#F3F4F6]">
               {metrics.pendingCreditCustomers?.length === 0 ? (
-                <div className="py-8 text-center text-slate-400">
-                  <Users className="w-7 h-7 mx-auto mb-1 text-slate-300 stroke-1" />
-                  <p className="text-xs font-bold text-slate-600">All balances cleared ✓</p>
-                  <p className="text-[11px] text-slate-400">No pending customer credit.</p>
+                <div className="py-8 text-center text-[#9CA3AF]">
+                  <Users className="w-7 h-7 mx-auto mb-1 text-[#D1D5DB] stroke-1" />
+                  <p className="text-[13px] font-medium text-[#4B5563]">All balances cleared</p>
+                  <p className="text-[11px] text-[#9CA3AF]">No pending customer credit.</p>
                 </div>
               ) : (
                 metrics.pendingCreditCustomers.slice(0, 5).map((cust) => (
                   <div
                     key={cust._id}
-                    className="p-2.5 rounded-xl border border-slate-100 flex items-center justify-between gap-2 hover:bg-slate-50 transition"
+                    className="py-2.5 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <h4 className="text-xs font-black text-slate-900 truncate">{cust.name}</h4>
-                      <p className="text-[10px] text-slate-400 truncate">{cust.phone || 'No phone'}</p>
+                      <h4 className="text-[13px] font-medium text-[#111827] truncate">{cust.name}</h4>
+                      <p className="text-[11px] text-[#6B7280] truncate tabular-nums">{cust.phone || 'No phone'}</p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="text-right">
-                        <span className="text-xs font-black font-mono text-rose-600 block">
+                        <span className="text-[13px] font-semibold tabular-nums text-[#DC2626] block">
                           ₹{Number(cust.balanceDue || cust.currentBalance || 0).toFixed(2)}
                         </span>
                       </div>
@@ -361,7 +365,7 @@ export default function Dashboard() {
                       <button
                         type="button"
                         onClick={() => sendWhatsAppReminder(cust)}
-                        className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg transition"
+                        className="p-1.5 bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#059669] rounded-lg transition"
                         title="Send WhatsApp payment reminder"
                       >
                         <Share2 className="w-3.5 h-3.5" />
@@ -374,24 +378,24 @@ export default function Dashboard() {
           </div>
 
           {/* Quick Management Shortcuts */}
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-1">
+          <div className="bg-white p-4 rounded-xl border border-[#EAECEF] space-y-2.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF] block">
               Shortcuts
             </span>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <button
                 onClick={() => navigate('/day-close')}
-                className="p-2.5 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold rounded-xl border border-slate-200 flex items-center gap-2 transition text-left cursor-pointer"
+                className="p-2.5 bg-[#FAFAFC] hover:bg-[#F5F6F8] text-[#111827] font-medium rounded-lg border border-[#EAECEF] flex items-center gap-2 transition text-left cursor-pointer"
               >
-                <SunMoon className="w-4 h-4 text-amber-600 shrink-0" />
+                <SunMoon className="w-4 h-4 text-[#D97706] shrink-0" strokeWidth={1.75} />
                 <span>Day Close</span>
               </button>
 
               <button
                 onClick={() => navigate('/reports')}
-                className="p-2.5 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold rounded-xl border border-slate-200 flex items-center gap-2 transition text-left cursor-pointer"
+                className="p-2.5 bg-[#FAFAFC] hover:bg-[#F5F6F8] text-[#111827] font-medium rounded-lg border border-[#EAECEF] flex items-center gap-2 transition text-left cursor-pointer"
               >
-                <BarChart3 className="w-4 h-4 text-indigo-600 shrink-0" />
+                <BarChart3 className="w-4 h-4 text-[#5B5CE6] shrink-0" strokeWidth={1.75} />
                 <span>Reports</span>
               </button>
             </div>
@@ -400,15 +404,15 @@ export default function Dashboard() {
 
       </div>
 
-      {/* MOBILE-ONLY FLOATING BUTTON (Hidden on laptops/desktops so it never blocks content) */}
+      {/* MOBILE-ONLY FLOATING BUTTON */}
       <div className="md:hidden fixed bottom-16 left-0 right-0 flex justify-center z-30 pointer-events-none">
         <button
           type="button"
           onClick={() => navigate('/billing')}
-          className="pointer-events-auto px-5 py-2.5 rounded-full bg-brand-500 hover:bg-brand-400 text-slate-950 font-black text-xs shadow-xl flex items-center gap-2 active:scale-95 transition"
+          className="pointer-events-auto px-5 py-2.5 rounded-full bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-semibold text-xs shadow-lg flex items-center gap-2 active:scale-95 transition"
         >
           <PlusCircle className="w-4 h-4" />
-          <span>+ Create Bill / POS</span>
+          <span>Create Bill / POS</span>
         </button>
       </div>
 

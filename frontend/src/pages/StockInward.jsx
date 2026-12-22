@@ -849,8 +849,8 @@ export default function StockInward() {
               onClick={() => setMainMode('sheet')}
               className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-black transition ${
                 mainMode === 'sheet'
-                  ? 'bg-brand-500 text-slate-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  ? 'bg-brand-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-white hover:bg-white/60'
               }`}
             >
               <ClipboardList className="w-4 h-4 text-slate-950" />
@@ -861,8 +861,8 @@ export default function StockInward() {
               onClick={() => setMainMode('individual')}
               className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-black transition ${
                 mainMode === 'individual'
-                  ? 'bg-brand-500 text-slate-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                  ? 'bg-brand-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-white hover:bg-white/60'
               }`}
             >
               <Scale className="w-4 h-4 text-slate-950" />
@@ -877,7 +877,7 @@ export default function StockInward() {
               type="button"
               onClick={handleSaveRateSheet}
               disabled={savingSheet || Object.keys(rateSheetRows).length === 0}
-              className="flex-1 sm:flex-none px-4 py-2 bg-brand-500 hover:bg-brand-400 text-slate-950 font-black rounded-xl text-xs transition shadow-sm flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-40"
+              className="flex-1 sm:flex-none px-4 py-2 bg-brand-500 hover:bg-brand-400 text-white font-black rounded-xl text-xs transition shadow-sm flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-40"
             >
               <Save className="w-4 h-4" />
               <span>{savingSheet ? 'Saving...' : `Save Changes (${Object.keys(rateSheetRows).length})`}</span>
@@ -922,7 +922,7 @@ export default function StockInward() {
                   onClick={() => setSheetCategory(cat)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition ${
                     sheetCategory === cat
-                      ? 'bg-brand-500 text-slate-950 shadow-xs'
+                      ? 'bg-brand-500 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
@@ -1010,7 +1010,7 @@ export default function StockInward() {
                             placeholder="0"
                             value={addStockVal}
                             onChange={(e) => handleSheetRowChange(item._id, 'addStock', e.target.value)}
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 focus:border-brand-500 rounded-lg text-slate-900 font-mono font-bold text-center text-xs focus:outline-none shadow-2xs"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 focus:border-brand-500 rounded-lg text-slate-900 font-mono font-bold text-center text-xs focus:outline-none "
                           />
                         </td>
 
@@ -1025,7 +1025,7 @@ export default function StockInward() {
                               placeholder="0.00"
                               value={costVal}
                               onChange={(e) => handleSheetRowChange(item._id, 'costPrice', e.target.value)}
-                              className="w-full pl-6 pr-2 py-1.5 bg-white border border-slate-300 focus:border-brand-500 rounded-lg text-slate-900 font-mono text-center text-xs focus:outline-none shadow-2xs"
+                              className="w-full pl-6 pr-2 py-1.5 bg-white border border-slate-300 focus:border-brand-500 rounded-lg text-slate-900 font-mono text-center text-xs focus:outline-none "
                             />
                           </div>
                         </td>
@@ -1041,7 +1041,7 @@ export default function StockInward() {
                               placeholder="0.00"
                               value={sellVal}
                               onChange={(e) => handleSheetRowChange(item._id, 'sellingPrice', e.target.value)}
-                              className="w-full pl-6 pr-2 py-1.5 bg-white border-2 border-brand-500 rounded-lg text-slate-950 font-mono font-black text-center text-xs focus:outline-none shadow-2xs"
+                              className="w-full pl-6 pr-2 py-1.5 bg-white border-2 border-brand-500 rounded-lg text-slate-950 font-mono font-black text-center text-xs focus:outline-none "
                             />
                           </div>
                           {/* Margin Suggestion Buttons */}
@@ -1049,7 +1049,7 @@ export default function StockInward() {
                             <button
                               type="button"
                               onClick={() => handleApplyMargin(item._id, 20)}
-                              className="px-1.5 py-0.5 text-[9px] font-black bg-white hover:bg-brand-50 text-slate-700 hover:text-brand-900 rounded border border-slate-200 shadow-2xs"
+                              className="px-1.5 py-0.5 text-[9px] font-black bg-white hover:bg-brand-50 text-slate-700 hover:text-brand-900 rounded border border-slate-200 "
                               title="+20% margin"
                             >
                               +20%
@@ -1057,7 +1057,7 @@ export default function StockInward() {
                             <button
                               type="button"
                               onClick={() => handleApplyMargin(item._id, 25)}
-                              className="px-1.5 py-0.5 text-[9px] font-black bg-white hover:bg-brand-50 text-slate-700 hover:text-brand-900 rounded border border-slate-200 shadow-2xs"
+                              className="px-1.5 py-0.5 text-[9px] font-black bg-white hover:bg-brand-50 text-slate-700 hover:text-brand-900 rounded border border-slate-200 "
                               title="+25% margin"
                             >
                               +25%
@@ -1065,7 +1065,7 @@ export default function StockInward() {
                             <button
                               type="button"
                               onClick={() => handleApplyMargin(item._id, 30)}
-                              className="px-1.5 py-0.5 text-[9px] font-black bg-white hover:bg-brand-50 text-slate-700 hover:text-brand-900 rounded border border-slate-200 shadow-2xs"
+                              className="px-1.5 py-0.5 text-[9px] font-black bg-white hover:bg-brand-50 text-slate-700 hover:text-brand-900 rounded border border-slate-200 "
                               title="+30% margin"
                             >
                               +30%
@@ -1274,7 +1274,7 @@ export default function StockInward() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-1.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-lg text-xs transition shadow-2xs flex items-center gap-1.5"
+                    className="px-4 py-1.5 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-lg text-xs transition  flex items-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>{submitting ? 'Saving...' : 'Save & Select Product'}</span>
@@ -1295,7 +1295,7 @@ export default function StockInward() {
                     }}
                     onFocus={() => setItemDropdownOpen(true)}
                     placeholder="Search product name, code or barcode..."
-                    className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 shadow-2xs"
+                    className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-500 "
                   />
                   <button
                     type="button"
@@ -1444,7 +1444,7 @@ export default function StockInward() {
                 type="button"
                 onClick={handleBulkCommitStock}
                 disabled={submitting}
-                className="px-4 py-2.5 bg-brand-500 hover:bg-brand-400 text-slate-950 font-black rounded-xl text-xs transition shadow-xs flex items-center gap-1.5 active:scale-95"
+                className="px-4 py-2.5 bg-brand-500 hover:bg-brand-400 text-white font-black rounded-xl text-xs transition shadow-xs flex items-center gap-1.5 active:scale-95"
               >
                 <Check className="w-4 h-4" />
                 <span>{submitting ? 'Creating...' : `Create All Stock (${scanQueue.length})`}</span>
@@ -1458,14 +1458,14 @@ export default function StockInward() {
         <div className="lg:col-span-7 space-y-3">
           
           {/* Mode Switcher Tabs */}
-          <div className="bg-white p-1 rounded-xl border border-slate-200 shadow-2xs flex items-center gap-1.5">
+          <div className="bg-white p-1 rounded-xl border border-slate-200  flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setInwardTab('direct')}
               className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-black transition ${
                 inwardTab === 'direct'
-                  ? 'bg-brand-500 text-slate-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-brand-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-white hover:bg-slate-100'
               }`}
             >
               <Scale className="w-4 h-4" />
@@ -1481,8 +1481,8 @@ export default function StockInward() {
               onClick={() => setInwardTab('scanner')}
               className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-black transition ${
                 inwardTab === 'scanner'
-                  ? 'bg-brand-500 text-slate-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-brand-500 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-white hover:bg-slate-100'
               }`}
             >
               <Camera className="w-4 h-4" />
@@ -1569,7 +1569,7 @@ export default function StockInward() {
                           value={directQty}
                           onChange={(e) => setDirectQty(e.target.value)}
                           placeholder={isDecimalUnit(selectedItem.unit, selectedItem.allowDecimals) ? 'e.g. 25.5' : 'e.g. 5'}
-                          className="w-full h-11 pl-3.5 pr-12 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono font-bold text-base focus:outline-none focus:border-brand-500 shadow-2xs"
+                          className="w-full h-11 pl-3.5 pr-12 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono font-bold text-base focus:outline-none focus:border-brand-500 "
                         />
                         <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400 uppercase pointer-events-none">
                           {selectedItem.unit}
@@ -1596,7 +1596,7 @@ export default function StockInward() {
                           value={costPrice}
                           onChange={(e) => setCostPrice(e.target.value)}
                           placeholder={String(selectedItem.purchasePrice || '0.00')}
-                          className="w-full h-11 pl-8 pr-3.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono font-bold text-base focus:outline-none focus:border-brand-500 shadow-2xs"
+                          className="w-full h-11 pl-8 pr-3.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono font-bold text-base focus:outline-none focus:border-brand-500 "
                         />
                       </div>
                     </div>
@@ -1621,7 +1621,7 @@ export default function StockInward() {
                           value={sellingPrice}
                           onChange={(e) => setSellingPrice(e.target.value)}
                           placeholder={String(selectedItem.sellingPrice || '0.00')}
-                          className="w-full h-11 pl-8 pr-3.5 bg-brand-50/40 border-2 border-brand-500 rounded-xl text-brand-950 font-mono font-black text-base focus:outline-none focus:border-brand-600 shadow-2xs"
+                          className="w-full h-11 pl-8 pr-3.5 bg-brand-50/40 border-2 border-brand-500 rounded-xl text-brand-950 font-mono font-black text-base focus:outline-none focus:border-brand-600 "
                         />
                       </div>
                     </div>
@@ -1644,7 +1644,7 @@ export default function StockInward() {
                                 const current = parseFloat(directQty) || 0;
                                 setDirectQty(String(parseFloat((current + w).toFixed(3))));
                               }}
-                              className="px-2.5 py-1 bg-white hover:bg-brand-50 hover:border-brand-400 text-slate-700 hover:text-brand-900 text-xs font-bold rounded-lg border border-slate-200 shadow-2xs transition active:scale-95"
+                              className="px-2.5 py-1 bg-white hover:bg-brand-50 hover:border-brand-400 text-slate-700 hover:text-brand-900 text-xs font-bold rounded-lg border border-slate-200  transition active:scale-95"
                             >
                               +{w >= 1 ? `${w} kg` : `${w * 1000}g`}
                             </button>
@@ -1660,7 +1660,7 @@ export default function StockInward() {
                                 const current = parseInt(directQty, 10) || 0;
                                 setDirectQty(String(current + cnt));
                               }}
-                              className="px-2.5 py-1 bg-white hover:bg-brand-50 hover:border-brand-400 text-slate-700 hover:text-brand-900 text-xs font-bold rounded-lg border border-slate-200 shadow-2xs transition active:scale-95"
+                              className="px-2.5 py-1 bg-white hover:bg-brand-50 hover:border-brand-400 text-slate-700 hover:text-brand-900 text-xs font-bold rounded-lg border border-slate-200  transition active:scale-95"
                             >
                               +{cnt} {selectedItem.unit}
                             </button>
@@ -1697,7 +1697,7 @@ export default function StockInward() {
                             const calc = Math.ceil(cost * (1 + pct / 100));
                             setSellingPrice(String(calc));
                           }}
-                          className="px-2 py-1 bg-white hover:bg-amber-50 hover:border-amber-400 text-slate-700 hover:text-amber-900 text-xs font-bold rounded-lg border border-slate-200 shadow-2xs transition active:scale-95"
+                          className="px-2 py-1 bg-white hover:bg-amber-50 hover:border-amber-400 text-slate-700 hover:text-amber-900 text-xs font-bold rounded-lg border border-slate-200  transition active:scale-95"
                           title={`Set selling rate with +${pct}% profit margin`}
                         >
                           +{pct}%
@@ -1756,7 +1756,7 @@ export default function StockInward() {
                     <button
                       type="submit"
                       disabled={submitting || !directQty}
-                      className="w-full sm:w-auto px-6 py-2.5 bg-brand-500 hover:bg-brand-400 text-slate-950 font-black rounded-xl text-xs sm:text-sm transition shadow-xs flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50 cursor-pointer"
+                      className="w-full sm:w-auto px-6 py-2.5 bg-brand-500 hover:bg-brand-400 text-white font-black rounded-xl text-xs sm:text-sm transition shadow-xs flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50 cursor-pointer"
                     >
                       <Check className="w-4 h-4 stroke-[3]" />
                       <span>{submitting ? 'Updating...' : `Inward ${directQty || '0'} ${selectedItem.unit} to Inventory`}</span>
@@ -1817,7 +1817,7 @@ export default function StockInward() {
                     <Zap className="w-3.5 h-3.5 text-brand-400 fill-brand-400" />
                     Continuous Auto-Capture Ready
                   </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-brand-500 text-slate-950 font-mono font-bold text-xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-brand-500 text-white font-mono font-bold text-xs">
                     {scanQueue.length} staged
                   </span>
                 </div>
@@ -1843,7 +1843,7 @@ export default function StockInward() {
                           }
                         }
                       }}
-                      className="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs transition shadow-xs flex items-center gap-1.5 active:scale-95"
+                      className="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs transition shadow-xs flex items-center gap-1.5 active:scale-95"
                     >
                       <Camera className="w-4 h-4" />
                       <span>Tap to Allow Camera Permission</span>
@@ -1879,7 +1879,7 @@ export default function StockInward() {
                     setManualBarcode('');
                   }}
                   disabled={!manualBarcode.trim()}
-                  className="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs transition disabled:opacity-50"
+                  className="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs transition disabled:opacity-50"
                 >
                   + Add Barcode
                 </button>
@@ -1920,7 +1920,7 @@ export default function StockInward() {
               type="button"
               onClick={handleBulkCommitStock}
               disabled={submitting || scanQueue.length === 0}
-              className="px-5 py-2.5 bg-brand-500 hover:bg-brand-400 active:scale-95 text-slate-950 font-black rounded-xl text-xs sm:text-sm transition shadow-xs disabled:opacity-40 flex items-center gap-2"
+              className="px-5 py-2.5 bg-brand-500 hover:bg-brand-400 active:scale-95 text-white font-black rounded-xl text-xs sm:text-sm transition shadow-xs disabled:opacity-40 flex items-center gap-2"
             >
               <Check className="w-4 h-4" />
               <span>{submitting ? 'Creating Stock...' : `Commit All Stock (${scanQueue.length} entries)`}</span>

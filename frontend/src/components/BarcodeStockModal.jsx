@@ -599,7 +599,7 @@ export default function BarcodeStockModal({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-1.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-lg text-xs transition shadow-2xs flex items-center gap-1.5"
+                    className="px-4 py-1.5 bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-semibold rounded-lg text-xs transition flex items-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>{submitting ? 'Saving...' : 'Save & Select Item'}</span>
@@ -810,7 +810,7 @@ export default function BarcodeStockModal({
                   <button
                     type="button"
                     onClick={() => setCameraActive(true)}
-                    className="px-3 py-1 bg-brand-500 text-slate-950 font-black rounded-lg text-xs"
+                    className="px-3 py-1 bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-semibold rounded-lg text-xs"
                   >
                     Resume Camera
                   </button>
@@ -899,7 +899,7 @@ export default function BarcodeStockModal({
                           key={num}
                           type="button"
                           onClick={() => setIncomingQty(String(num))}
-                          className="px-1.5 py-0.5 text-[10px] bg-slate-200 hover:bg-brand-500 hover:text-slate-950 text-slate-700 font-bold rounded"
+                          className="px-1.5 py-0.5 text-[10px] bg-slate-200 hover:bg-[#5B5CE6] hover:text-white text-slate-700 font-bold rounded"
                         >
                           +{num}
                         </button>
@@ -950,7 +950,7 @@ export default function BarcodeStockModal({
                 type="button"
                 onClick={() => linkBarcodeAndAddStock(selectedItem, barcode, incomingQty)}
                 disabled={submitting}
-                className="w-full py-2.5 bg-brand-500 hover:bg-brand-600 active:scale-98 text-slate-950 font-black rounded-xl text-xs sm:text-sm transition shadow-xs disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full py-2.5 bg-[#5B5CE6] hover:bg-[#4F46E5] active:scale-98 text-white font-semibold rounded-lg text-xs sm:text-sm transition disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 <Plus className="w-4 h-4" />
                 <span>

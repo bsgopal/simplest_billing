@@ -15,8 +15,27 @@ import {
   Minimize2,
   Globe,
   Check,
-  ChevronDown
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
+
+const ROUTE_LABELS = {
+  '/': 'Dashboard',
+  '/billing': 'New Bill (POS)',
+  '/bills': 'Bills History',
+  '/items': 'Products Master',
+  '/categories': 'Categories & Units',
+  '/stock': 'Stock Inward',
+  '/customers': 'Customers & Ledger',
+  '/suppliers': 'Suppliers & Vendors',
+  '/purchases': 'Purchases Inward',
+  '/purchases/new': 'Purchases Inward',
+  '/expenses': 'Daily Expenses',
+  '/day-close': 'Day Close Tally',
+  '/reports': 'Sales & Tax Reports',
+  '/settings': 'Settings'
+};
 
 export default function Header() {
   const { user, shop, logout } = useAuth();
@@ -55,30 +74,56 @@ export default function Header() {
 
   return (
     <>
-      <header className="bg-white text-slate-900 border-b border-slate-200 sticky top-0 z-40 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between shadow-xs">
-        {/* Left: Brand & Shop Info */}
-        <div className="flex items-center gap-2 sm:gap-3 cursor-pointer" onClick={() => navigate('/')}>
-          <img 
-            src={logoImg} 
-            alt="Logo" 
-            className="h-8 sm:h-10 w-auto object-contain rounded"
-          />
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 flex items-center gap-1">
-                {shop?.shopName || 'Simple Retail'}
-              </h1>
-              <span className="hidden sm:inline-block px-1.5 py-0.2 text-[10px] font-bold rounded uppercase bg-brand-100 text-brand-800 border border-brand-300">
-                {shop?.shopType || 'Retail'}
-              </span>
+      <header className="h-[53px] bg-white text-[#111827] border-b border-[#EAECEF] sticky top-0 z-40 px-3 sm:px-5 flex items-center justify-between">
+        {/* Left: Brand, History Chevrons & Breadcrumb */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 cursor-pointer shrink-0" onClick={() => navigate('/')}>
+            <img 
+              src={logoImg} 
+              alt="Logo" 
+              className="h-7 sm:h-8 w-auto object-contain rounded-lg border border-[#EAECEF]"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-[13px] sm:text-[14px] font-semibold tracking-tight text-[#111827] truncate">
+                  {shop?.shopName || 'Simple Retail'}
+                </h1>
+                <span className="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-medium rounded-md uppercase bg-[#EEF2FF] text-[#4F46E5]">
+                  {shop?.shopType || 'Retail'}
+                </span>
+              </div>
+              <p className="hidden sm:flex text-[11px] text-[#6B7280] items-center gap-1.5 font-normal">
+                <Calendar className="w-3 h-3 text-[#9CA3AF] shrink-0" />
+                <span className="tabular-nums">{currentDate}</span>
+                <span className="text-[#D1D5DB]">•</span>
+                <UserCheck className="w-3 h-3 text-[#9CA3AF] shrink-0" />
+                <span className="capitalize">{user?.name} ({user?.role})</span>
+              </p>
             </div>
-            <p className="hidden sm:flex text-[10px] sm:text-xs text-slate-500 items-center gap-1.5 font-medium">
-              <Calendar className="w-3 h-3 text-brand-600 shrink-0" />
-              <span>{currentDate}</span>
-              <span className="text-slate-300">•</span>
-              <UserCheck className="w-3 h-3 text-brand-600 shrink-0" />
-              <span className="capitalize">{user?.name} ({user?.role})</span>
-            </p>
+          </div>
+
+          {/* History & Breadcrumb (Desktop) */}
+          <div className="hidden lg:flex items-center gap-1.5 pl-3 ml-1 border-l border-[#EAECEF]">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="p-1 rounded-md text-[#6B7280] hover:text-[#111827] hover:bg-[#F5F6F8] transition-colors"
+              title="Back"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(1)}
+              className="p-1 rounded-md text-[#6B7280] hover:text-[#111827] hover:bg-[#F5F6F8] transition-colors"
+              title="Forward"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <span className="text-[12px] text-[#9CA3AF] ml-1">/</span>
+            <span className="text-[13px] font-medium text-[#111827]">
+              {ROUTE_LABELS[location.pathname] || 'Overview'}
+            </span>
           </div>
         </div>
 
@@ -88,11 +133,11 @@ export default function Header() {
           {heldBills.length > 0 && (
             <button
               onClick={() => setShowHeldModal(true)}
-              className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 rounded-xl text-xs font-bold transition animate-pulse"
+              className="flex items-center gap-1 sm:gap-1.5 h-[32px] px-2.5 bg-[#FFFBEB] text-[#D97706] hover:bg-[#FEF3C7] border border-[#FDE68A] rounded-lg text-[12px] font-medium transition animate-pulse"
               title="Resume held bills"
             >
-              <PauseCircle className="w-4 h-4 text-amber-600" />
-              <span>Held ({heldBills.length})</span>
+              <PauseCircle className="w-3.5 h-3.5 text-[#D97706]" />
+              <span className="tabular-nums">Held ({heldBills.length})</span>
             </button>
           )}
 
@@ -100,9 +145,9 @@ export default function Header() {
           {location.pathname !== '/billing' && (
             <button
               onClick={() => navigate('/billing')}
-              className="hidden sm:flex items-center gap-1 px-3 py-1.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs transition shadow-xs"
+              className="hidden sm:inline-flex items-center gap-1.5 h-[32px] px-3 bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-medium rounded-lg text-[13px] transition-colors"
             >
-              <PlusCircle className="w-4 h-4" />
+              <PlusCircle className="w-3.5 h-3.5" />
               <span>New Bill</span>
             </button>
           )}
@@ -111,12 +156,12 @@ export default function Header() {
           <div className="relative">
             <button
               onClick={() => setShowLangDropdown(!showLangDropdown)}
-              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-black transition border border-slate-200 select-none shadow-2xs"
+              className="flex items-center gap-1 sm:gap-1.5 h-[32px] px-2 sm:px-2.5 bg-white hover:bg-[#F5F6F8] text-[#111827] rounded-lg text-[12px] font-medium transition border border-[#E5E7EB] select-none"
               title="Store Language & Script"
             >
-              <Globe className="w-3.5 h-3.5 text-brand-600 shrink-0" />
+              <Globe className="w-3.5 h-3.5 text-[#5B5CE6] shrink-0" />
               <span className="max-w-[48px] sm:max-w-none truncate">{activeLangInfo?.native || 'தமிழ்'}</span>
-              <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
+              <ChevronDown className="w-3 h-3 text-[#9CA3AF] shrink-0" />
             </button>
 
             {showLangDropdown && (
@@ -125,8 +170,8 @@ export default function Header() {
                   className="fixed inset-0 z-40" 
                   onClick={() => setShowLangDropdown(false)} 
                 />
-                <div className="absolute right-0 mt-1.5 w-44 bg-white rounded-xl shadow-xl border border-slate-200 p-1 z-50 animate-in fade-in zoom-in-95 duration-100 text-xs">
-                  <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                <div className="absolute right-0 mt-1.5 w-44 bg-white rounded-xl shadow-lg border border-[#EAECEF] p-1 z-50 animate-in fade-in zoom-in-95 duration-100 text-xs">
+                  <div className="px-2.5 py-1 text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider">
                     Store Language
                   </div>
                   {languageList.map((lang) => (
@@ -136,14 +181,14 @@ export default function Header() {
                         selectLanguage(lang.code);
                         setShowLangDropdown(false);
                       }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left font-bold transition ${
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left font-medium transition ${
                         currentLang === lang.code
-                          ? 'bg-brand-50 text-brand-900 font-black'
-                          : 'text-slate-700 hover:bg-slate-50'
+                          ? 'bg-[#EEF2FF] text-[#4F46E5] font-semibold'
+                          : 'text-[#374151] hover:bg-[#F5F6F8]'
                       }`}
                     >
                       <span>{lang.native} ({lang.label})</span>
-                      {currentLang === lang.code && <Check className="w-3.5 h-3.5 text-brand-600" />}
+                      {currentLang === lang.code && <Check className="w-3.5 h-3.5 text-[#5B5CE6]" />}
                     </button>
                   ))}
                 </div>
@@ -154,7 +199,7 @@ export default function Header() {
           {/* Fullscreen Toggle */}
           <button
             onClick={toggleFullscreen}
-            className="hidden sm:block p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
+            className="hidden sm:inline-flex items-center justify-center w-[32px] h-[32px] text-[#6B7280] hover:text-[#111827] hover:bg-[#F5F6F8] border border-transparent hover:border-[#EAECEF] rounded-lg transition"
             title="Toggle Fullscreen"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -163,10 +208,10 @@ export default function Header() {
           {/* Logout Button */}
           <button
             onClick={logout}
-            className="flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 rounded-xl text-xs font-bold transition shrink-0"
+            className="flex items-center gap-1.5 h-[32px] px-2 sm:px-2.5 bg-[#FEF2F2] text-[#DC2626] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-lg text-[12px] font-medium transition shrink-0"
             title="Lock screen / Logout"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Lock</span>
           </button>
         </div>
@@ -174,16 +219,16 @@ export default function Header() {
 
       {/* Held Bills Modal */}
       {showHeldModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 text-slate-900">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-extrabold text-slate-900 flex items-center gap-2">
-                <PauseCircle className="w-5 h-5 text-amber-500" />
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-[#EAECEF] text-[#111827]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#F0F1F4]">
+              <h3 className="font-semibold text-[#111827] text-sm flex items-center gap-2">
+                <PauseCircle className="w-4 h-4 text-[#D97706]" />
                 Held Bills ({heldBills.length})
               </h3>
               <button 
                 onClick={() => setShowHeldModal(false)}
-                className="text-slate-400 hover:text-slate-600 font-bold text-lg p-1"
+                className="text-[#9CA3AF] hover:text-[#111827] font-medium text-base p-1"
               >
                 ✕
               </button>
@@ -193,7 +238,7 @@ export default function Header() {
               {heldBills.map((b) => (
                 <div 
                   key={b._id}
-                  className="p-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-brand-500/50 rounded-xl flex items-center justify-between transition cursor-pointer"
+                  className="p-3 bg-[#FAFAFC] hover:bg-[#F5F6F8] border border-[#EAECEF] hover:border-[#5B5CE6]/40 rounded-lg flex items-center justify-between transition cursor-pointer"
                   onClick={() => {
                     resumeHeldBill(b);
                     setShowHeldModal(false);
@@ -201,23 +246,23 @@ export default function Header() {
                   }}
                 >
                   <div>
-                    <p className="font-bold text-slate-900 text-sm">{b.customerName || 'Walk-in'}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="font-medium text-[#111827] text-[13px]">{b.customerName || 'Walk-in'}</p>
+                    <p className="text-xs text-[#6B7280] tabular-nums">
                       {b.items?.length || 0} items • {new Date(b.heldAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-black text-brand-700 text-sm">₹{(b.subTotal || 0).toFixed(2)}</p>
-                    <span className="text-[10px] font-bold text-blue-600 underline">Resume</span>
+                    <p className="font-semibold text-[#5B5CE6] text-[13px] tabular-nums">₹{(b.subTotal || 0).toFixed(2)}</p>
+                    <span className="text-[11px] font-medium text-[#4F46E5] hover:underline">Resume</span>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 flex justify-end">
+            <div className="mt-4 pt-3 border-t border-[#F0F1F4] flex justify-end">
               <button
                 onClick={() => setShowHeldModal(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs"
+                className="btn-secondary"
               >
                 Close
               </button>

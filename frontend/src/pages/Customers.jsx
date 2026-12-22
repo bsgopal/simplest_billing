@@ -144,7 +144,7 @@ export default function Customers() {
             setFormData({ name: '', phone: '', address: '', creditLimit: 0, openingBalance: 0 });
             setCustomerModal(true);
           }}
-          className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs transition shadow-xs active:scale-98"
+          className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs transition shadow-xs active:scale-98"
         >
           <Plus className="w-4 h-4" />
           <span>+ Add Customer</span>
@@ -377,7 +377,7 @@ export default function Customers() {
               </button>
               <button
                 type="submit"
-                className="py-2.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs"
+                className="py-2.5 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs"
               >
                 Save Payment
               </button>
@@ -436,7 +436,7 @@ export default function Customers() {
               </button>
               <button
                 type="submit"
-                className="py-2.5 bg-brand-500 text-slate-950 font-black rounded-xl text-xs"
+                className="py-2.5 bg-brand-500 text-white font-black rounded-xl text-xs"
               >
                 Save
               </button>

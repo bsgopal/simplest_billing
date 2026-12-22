@@ -8,16 +8,28 @@ export default {
     extend: {
       colors: {
         brand: {
-          50: '#f7fee7',
-          100: '#ecfccb',
-          200: '#d9f99d',
-          300: '#bef264',
-          400: '#a3e635',
-          500: '#84cc16',
-          600: '#65a30d',
-          700: '#4d7c0f',
-          800: '#3f6212',
-          900: '#365314',
+          50: '#EEF2FF',
+          100: '#E0E7FF',
+          200: '#C7D2FE',
+          300: '#A5B4FC',
+          400: '#818CF8',
+          500: '#5B5CE6',
+          600: '#4F46E5',
+          700: '#4338CA',
+          800: '#3730A3',
+          900: '#312E81',
+        },
+        surface: {
+          chrome: '#F5F6F8',
+          subnav: '#F7F7F9',
+          canvas: '#FAFAFC',
+          card: '#FFFFFF',
+          track: '#F4F5F7',
+        },
+        hairline: {
+          DEFAULT: '#EAECEF',
+          subtle: '#F0F1F4',
+          input: '#E5E7EB',
         },
         slate: {
           850: '#151e2e',

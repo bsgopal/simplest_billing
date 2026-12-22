@@ -189,7 +189,7 @@ export default function ThermalReceiptModal({ bill, onClose, onNewBill }) {
         {onNewBill && (
           <button
             onClick={onNewBill}
-            className="w-full mt-2 py-2.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 transition print:hidden"
+            className="w-full mt-2 py-2.5 bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 transition print:hidden"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Start Next Bill</span>

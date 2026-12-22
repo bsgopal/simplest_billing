@@ -138,7 +138,7 @@ export default function BarcodeCheatSheetModal({
               type="button"
               onClick={handlePrint}
               disabled={selectedList.length === 0}
-              className="px-4 py-2 bg-brand-500 hover:bg-brand-400 text-slate-950 font-black rounded-xl text-xs sm:text-sm shadow-xs flex items-center gap-1.5 active:scale-95 transition disabled:opacity-50"
+              className="px-4 py-2 bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-semibold rounded-lg text-xs sm:text-sm flex items-center gap-1.5 active:scale-95 transition disabled:opacity-50"
             >
               <Printer className="w-4 h-4" />
               <span>Print Cheat Sheet ({selectedList.length})</span>
@@ -172,10 +172,10 @@ export default function BarcodeCheatSheetModal({
                 key={c}
                 type="button"
                 onClick={() => setSelectedCat(c)}
-                className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
                   selectedCat === c
-                    ? 'bg-brand-500 text-slate-950 shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#5B5CE6] text-white'
+                    : 'bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB]'
                 }`}
               >
                 {c}

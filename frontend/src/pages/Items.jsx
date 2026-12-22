@@ -296,7 +296,7 @@ export default function Items() {
           <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto">
             <Link
               to="/stock"
-              className="flex items-center justify-center gap-1 px-2.5 py-2 bg-brand-50 hover:bg-brand-100 text-brand-900 border border-brand-300 font-extrabold rounded-xl text-xs transition shadow-2xs active:scale-98 text-center"
+              className="flex items-center justify-center gap-1 px-2.5 py-2 bg-brand-50 hover:bg-brand-100 text-brand-900 border border-brand-300 font-extrabold rounded-xl text-xs transition  active:scale-98 text-center"
             >
               <Barcode className="w-3.5 h-3.5 text-brand-600 shrink-0" />
               <span className="truncate">Stock Inward</span>
@@ -305,7 +305,7 @@ export default function Items() {
             <button
               type="button"
               onClick={() => setCheatSheetModalOpen(true)}
-              className="flex items-center justify-center gap-1 px-2.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-extrabold rounded-xl text-xs transition shadow-2xs active:scale-98 text-center"
+              className="flex items-center justify-center gap-1 px-2.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-extrabold rounded-xl text-xs transition  active:scale-98 text-center"
               title="Generate & print laminated barcode cheat sheet for loose items"
             >
               <Printer className="w-3.5 h-3.5 text-amber-700 shrink-0" />
@@ -323,7 +323,7 @@ export default function Items() {
           
           <button
             onClick={handleOpenAdd}
-            className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs transition shadow-xs active:scale-98"
+            className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs transition shadow-xs active:scale-98"
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span>Add New Product</span>
@@ -361,7 +361,7 @@ export default function Items() {
         {/* Total count badge */}
         <div className="flex items-center justify-between sm:justify-start gap-2 px-3 py-1.5 bg-slate-100 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 shrink-0">
           <span>Total Products:</span>
-          <span className="font-black text-slate-900 bg-white px-2 py-0.5 rounded-lg border border-slate-200 shadow-2xs">
+          <span className="font-black text-slate-900 bg-white px-2 py-0.5 rounded-lg border border-slate-200 ">
             {items.length}
           </span>
         </div>
@@ -836,7 +836,7 @@ export default function Items() {
               </button>
               <button
                 type="submit"
-                className="py-2.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs"
+                className="py-2.5 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs"
               >
                 Save Product
               </button>
@@ -915,7 +915,7 @@ export default function Items() {
               </button>
               <button
                 type="submit"
-                className="py-2.5 bg-brand-500 text-slate-950 font-black rounded-xl text-xs"
+                className="py-2.5 bg-brand-500 text-white font-black rounded-xl text-xs"
               >
                 Save Adjustment
               </button>

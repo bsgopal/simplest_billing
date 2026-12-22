@@ -279,7 +279,7 @@ export default function Categories() {
 
           <button
             onClick={handleOpenAdd}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-lg text-xs transition shadow-xs active:scale-98"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-lg text-xs transition shadow-xs active:scale-98"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>+ Add Category</span>
@@ -511,7 +511,7 @@ export default function Categories() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs transition shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-5 py-2 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs transition shadow-xs flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Check className="w-4 h-4" />
                   <span>{saving ? 'Saving...' : 'Save Category'}</span>
@@ -576,7 +576,7 @@ export default function Categories() {
                   <button
                     type="submit"
                     disabled={savingUnit || !newUnitName.trim()}
-                    className="px-4 py-2 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-slate-950 font-black rounded-xl text-xs transition flex items-center gap-1 shrink-0"
+                    className="px-4 py-2 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-black rounded-xl text-xs transition flex items-center gap-1 shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{savingUnit ? 'Adding...' : 'Add'}</span>

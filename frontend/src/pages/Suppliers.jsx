@@ -107,7 +107,7 @@ export default function Suppliers() {
           </div>
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-slate-950 font-black text-xs transition shadow-xs active:scale-98"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-black text-xs transition shadow-xs active:scale-98"
           >
             <Plus className="w-4 h-4" />
             <span>Add Supplier</span>
@@ -326,7 +326,7 @@ export default function Suppliers() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-3 bg-brand-500 hover:bg-brand-600 text-slate-950 rounded-xl font-black transition shadow-xs"
+                  className="flex-1 py-3 bg-brand-500 hover:bg-brand-600 text-white rounded-xl font-black transition shadow-xs"
                 >
                   Save Supplier
                 </button>
@@ -380,7 +380,7 @@ export default function Suppliers() {
                       onClick={() => setPayMode(m)}
                       className={`py-2 rounded-xl text-xs font-bold transition border ${
                         payMode === m
-                          ? 'bg-brand-500 text-slate-950 border-brand-500 font-black'
+                          ? 'bg-brand-500 text-white border-brand-500 font-black'
                           : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
                       }`}
                     >

@@ -714,7 +714,7 @@ export default function Reports() {
         <div className="flex items-center gap-2">
           <button
             onClick={handleExportCurrentTabPdf}
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs transition shadow-xs active:scale-98"
+            className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-brand-500 hover:bg-brand-600 text-white font-black rounded-xl text-xs transition shadow-xs active:scale-98"
             title="Download active report as PDF file"
           >
             <Download className="w-4 h-4" />
@@ -746,7 +746,7 @@ export default function Reports() {
               onClick={() => handleDatePreset(preset.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
                 dateRange === preset.id
-                  ? 'bg-slate-900 text-white shadow-2xs'
+                  ? 'bg-slate-900 text-white '
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
               }`}
             >
@@ -852,7 +852,7 @@ export default function Reports() {
                 activeTab === t.id
                   ? t.isSecret
                     ? 'bg-amber-500 text-slate-950 shadow-xs'
-                    : 'bg-brand-500 text-slate-950 shadow-xs'
+                    : 'bg-brand-500 text-white shadow-xs'
                   : t.isSecret
                     ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200'
                     : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
@@ -863,7 +863,7 @@ export default function Reports() {
                 <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-black border ${
                   t.isSecret
                     ? 'bg-white/80 text-amber-950 border-amber-300'
-                    : 'bg-white/70 text-slate-900 border-slate-200/50'
+                    : 'bg-white/70 text-white border-slate-200/50'
                 }`}>
                   {t.count}
                 </span>
@@ -1174,7 +1174,7 @@ export default function Reports() {
                   <button
                     onClick={() => setStockFilter('ALL')}
                     className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
-                      stockFilter === 'ALL' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                      stockFilter === 'ALL' ? 'bg-white text-slate-900 ' : 'text-slate-600'
                     }`}
                   >
                     All ({stockReport.items?.length || 0})
@@ -1182,7 +1182,7 @@ export default function Reports() {
                   <button
                     onClick={() => setStockFilter('LOW')}
                     className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
-                      stockFilter === 'LOW' ? 'bg-amber-500 text-slate-950 font-black shadow-2xs' : 'text-amber-700'
+                      stockFilter === 'LOW' ? 'bg-amber-500 text-slate-950 font-black ' : 'text-amber-700'
                     }`}
                   >
                     Low Stock ({stockSummary.lowStockCount || 0})
@@ -1190,7 +1190,7 @@ export default function Reports() {
                   <button
                     onClick={() => setStockFilter('OUT')}
                     className={`px-2.5 py-1 text-xs font-bold rounded-lg transition ${
-                      stockFilter === 'OUT' ? 'bg-red-500 text-white font-black shadow-2xs' : 'text-red-700'
+                      stockFilter === 'OUT' ? 'bg-red-500 text-white font-black ' : 'text-red-700'
                     }`}
                   >
                     Out ({stockSummary.outOfStockCount || 0})

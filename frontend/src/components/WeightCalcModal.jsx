@@ -100,8 +100,8 @@ export default function WeightCalcModal({ item, onAdd, onClose }) {
                     onClick={() => setWeightValue(w)}
                     className={`py-1.5 rounded-lg text-xs font-black transition border ${
                       weightValue === w
-                        ? 'bg-brand-500 text-slate-950 border-brand-600 shadow-2xs'
-                        : 'bg-slate-100 hover:bg-brand-50 text-slate-800 border-slate-200'
+                        ? 'bg-[#5B5CE6] text-white border-[#4F46E5]'
+                        : 'bg-[#F5F6F8] hover:bg-[#EEF2FF] text-[#111827] border-[#E5E7EB]'
                     }`}
                   >
                     {w < 1 ? `${Math.round(w * 1000)}g` : `${w} kg`}
@@ -154,7 +154,7 @@ export default function WeightCalcModal({ item, onAdd, onClose }) {
           </button>
           <button
             onClick={handleConfirm}
-            className="py-2.5 bg-brand-500 hover:bg-brand-600 text-slate-950 font-black rounded-xl text-xs transition shadow-sm"
+            className="py-2.5 bg-[#5B5CE6] hover:bg-[#4F46E5] text-white font-semibold rounded-lg text-xs transition"
           >
             Add to Bill
           </button>

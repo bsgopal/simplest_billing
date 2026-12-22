@@ -1,11 +1,50 @@
-﻿@tailwind base;
+@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   body {
     touch-action: manipulation;
+    background-color: #FAFAFC;
+    color: #111827;
   }
+}
+
+@layer components {
+  .card-bento {
+    @apply bg-white border border-[#EAECEF] rounded-xl;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 h-[34px] px-3.5 rounded-lg bg-[#5B5CE6] hover:bg-[#4F46E5] text-white text-[13px] font-medium transition-colors disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 h-[34px] px-3.5 rounded-lg bg-white border border-[#E2E5EA] hover:bg-[#F5F6F8] text-[#111827] text-[13px] font-medium transition-colors disabled:opacity-50;
+  }
+  .input-saas {
+    @apply h-[36px] px-3 bg-white border border-[#E5E7EB] rounded-lg text-[13px] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#5B5CE6] focus:ring-2 focus:ring-[#5B5CE6]/10 transition-all;
+  }
+  .pill-green {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669];
+  }
+  .pill-indigo {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#EEF2FF] text-[#4F46E5];
+  }
+  .pill-amber {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FFFBEB] text-[#D97706];
+  }
+  .pill-sky {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#EFF6FF] text-[#2563EB];
+  }
+  .pill-rose {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FEF2F2] text-[#DC2626];
+  }
+  .pill-neutral {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F4F6] text-[#374151];
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Custom compact scrollbar */
@@ -14,14 +53,14 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #F5F6F8;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #D1D5DB;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #9CA3AF;
 }
 
 /* Thermal Printer Styling */

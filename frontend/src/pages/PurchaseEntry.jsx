@@ -336,7 +336,7 @@ export default function PurchaseEntry() {
                     onClick={() => setPaymentMode(m)}
                     className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition border ${
                       paymentMode === m
-                        ? 'bg-brand-500 text-slate-950 border-brand-500 font-black'
+                        ? 'bg-brand-500 text-white border-brand-500 font-black'
                         : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                     }`}
                   >
@@ -367,7 +367,7 @@ export default function PurchaseEntry() {
           <button
             type="submit"
             disabled={submitting}
-            className="flex items-center gap-2 px-8 py-3 bg-brand-500 hover:bg-brand-600 text-slate-950 rounded-xl font-black transition shadow-xs active:scale-98 disabled:opacity-50"
+            className="flex items-center gap-2 px-8 py-3 bg-brand-500 hover:bg-brand-600 text-white rounded-xl font-black transition shadow-xs active:scale-98 disabled:opacity-50"
           >
             <Check className="w-5 h-5" />
             {submitting ? 'Saving...' : 'Confirm & Receive Stock'}

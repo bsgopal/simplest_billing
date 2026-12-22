@@ -32,10 +32,10 @@ function ProtectedLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-brand-700 font-bold">
+      <div className="min-h-screen bg-[#FAFAFC] flex items-center justify-center text-[#111827] font-semibold text-sm">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
-          <span>Loading Simple Billing...</span>
+          <div className="w-7 h-7 border-[3px] border-[#5B5CE6] border-t-transparent rounded-full animate-spin" />
+          <span className="text-[#6B7280] font-medium">Loading Simple Billing...</span>
         </div>
       </div>
     );
@@ -47,11 +47,11 @@ function ProtectedLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100/70 text-slate-900 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#FAFAFC] text-[#111827] flex flex-col font-sans">
       <Header />
       <div className="flex flex-1">
         <Sidebar />
-        <main className="flex-1 p-2 sm:p-3.5 pb-14 md:pb-4 overflow-y-auto max-w-7xl mx-auto w-full">
+        <main className="flex-1 p-3 sm:p-5 lg:p-6 pb-16 md:pb-6 overflow-y-auto max-w-7xl mx-auto w-full">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/billing" element={<NewBill />} />
